@@ -87,10 +87,10 @@ impl Default for Config {
             lat_l2: 230.0,
             lat_l2_tag: 100.0,
             lat_dram: 350.0,
-            dram_gbs: 360.0,
-            l2_gbs: 1300.0,
-            atom_cycles: 2.6,
-            launch_us: 2.8,
+            dram_gbs: 365.448,   // fitted (results/fit.txt)
+            l2_gbs: 1221.5715,   // fitted
+            atom_cycles: 2.5833, // fitted
+            launch_us: 0.9113,   // fitted
         }
     }
 }
