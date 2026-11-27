@@ -31,13 +31,16 @@ pub struct Prepared {
     pub steps: Vec<Step>,
 }
 
-/// Registers per thread. The matmuls use the counts ptxas gave for the
-/// measured build (README resources table); the others are small kernels
-/// whose occupancy is limited by threads, not registers.
-pub fn regs_for(name: &str) -> u32 {
-    if name.contains("matmul_rows") || name.contains("matmul_cols") || name.contains("matmul_naiveEPKf") {
+/// Registers per thread: ptxas's count for the measured build where the
+/// README gives it, otherwise the estimate from regs.rs.
+pub fn regs_for(k: &Kernel) -> u32 {
+    readme_regs(&k.name).unwrap_or_else(|| crate::regs::corrected(k))
+}
+
+fn readme_regs(name: &str) -> Option<u32> {
+    Some(if name.contains("matmul_rows") || name.contains("matmul_cols") || name.contains("matmul_naiveEPKf") {
         32
-    } else if name.contains("ILi16") {
+    } else if name.contains("matmul_tiledILi16") {
         27
     } else if name.contains("matmul_tiled") {
         28
@@ -45,11 +48,11 @@ pub fn regs_for(name: &str) -> u32 {
         68
     } else if name.contains("matmul_1d") {
         64
-    } else if name.contains("matmul_2d") {
+    } else if name.contains("blocked_k9matmul_2d") {
         120
     } else {
-        32
-    }
+        return None;
+    })
 }
 
 /// PASCALSIM_FULL=1 turns sampling off (to measure its error).
@@ -69,7 +72,7 @@ pub fn time_row(cfg: &Config, m: &Module, p: &mut Prepared) -> Result {
     for pass in 0..2 {
         for s in &p.steps {
             let k: &Kernel = m.kernel(&s.kernel);
-            let l = Launch { kernel: k, grid: s.grid, block: s.block, params: Params::pack(k, &s.args), regs_per_thread: regs_for(&k.name), sample: cfg_sample() };
+            let l = Launch { kernel: k, grid: s.grid, block: s.block, params: Params::pack(k, &s.args), regs_per_thread: regs_for(k), sample: cfg_sample() };
             let st = simulate(cfg, &l, &mut p.global, &mut mem);
             if pass == 1 {
                 ms += cfg.launch_us / 1000.0 + cfg.cycles_to_ms(st.cycles);
