@@ -264,9 +264,19 @@ impl Warp {
                     // split: this entry waits at the reconvergence point while the
                     // two groups run, the taken one first
                     let rpc = k.reconv[pc];
-                    top.pc = rpc;
-                    self.stack.push(Entry { pc: pc + 1, rpc, mask: fall });
-                    self.stack.push(Entry { pc: inst.target, rpc, mask: taken });
+                    if rpc == top.rpc {
+                        // the entry below already waits at rpc for these lanes, so
+                        // this one is not needed (keeps divergent loops at depth 2)
+                        self.stack.pop();
+                    } else {
+                        top.pc = rpc;
+                    }
+                    if pc + 1 != rpc {
+                        self.stack.push(Entry { pc: pc + 1, rpc, mask: fall });
+                    }
+                    if inst.target != rpc {
+                        self.stack.push(Entry { pc: inst.target, rpc, mask: taken });
+                    }
                 }
                 return out;
             }
@@ -330,6 +340,9 @@ impl Warp {
                     let old = self.mem_read(space, a, 4, l, b, g);
                     let v = self.val(&inst.ops[2], l, b);
                     let new = match inst.ty {
+                        // atom.add.f32 flushes subnormal inputs and results on global
+                        // memory, not on shared (PTX ISA, atom)
+                        Ty::F32 if space == Space::Global => f32_bits(ftz(round_sum(ftz(f32_of(old)) as f64, ftz(f32_of(v)) as f64, Rnd::Rn))),
                         Ty::F32 => f32_bits(round_sum(f32_of(old) as f64, f32_of(v) as f64, Rnd::Rn)),
                         _ => (old as u32).wrapping_add(v as u32) as u64,
                     };
@@ -429,8 +442,8 @@ impl Warp {
             Op::Neg => v(1).wrapping_neg(),
             Op::Abs if ty == Ty::F32 => v(1) & 0x7fff_ffff,
             Op::Abs => (v(1) as u32 as i32).unsigned_abs() as u64,
-            Op::Max if ty == Ty::F32 => f32_bits(f(1).max(f(2))),
-            Op::Min if ty == Ty::F32 => f32_bits(f(1).min(f(2))),
+            Op::Max if ty == Ty::F32 => fminmax(f(1), f(2), true),
+            Op::Min if ty == Ty::F32 => fminmax(f(1), f(2), false),
             Op::Max => match ty {
                 Ty::S32 => (v(1) as u32 as i32).max(v(2) as u32 as i32) as u32 as u64,
                 _ => mask_ty(v(1), ty).max(mask_ty(v(2), ty)),
@@ -484,6 +497,26 @@ pub fn f32_bits(x: f32) -> u64 {
     x.to_bits() as u64
 }
 
+/// max.f32/min.f32: a NaN input gives the other input, two NaNs the
+/// canonical NaN, and -0 counts as less than +0.
+fn fminmax(a: f32, b: f32, max: bool) -> u64 {
+    if a.is_nan() && b.is_nan() {
+        return 0x7fff_ffff;
+    }
+    if a.is_nan() {
+        return f32_bits(b);
+    }
+    if b.is_nan() {
+        return f32_bits(a);
+    }
+    if a == b {
+        // equal, possibly +0 and -0
+        let neg = if max { a.is_sign_negative() && b.is_sign_negative() } else { a.is_sign_negative() || b.is_sign_negative() };
+        return f32_bits(if neg { -a.abs() } else { a.abs() });
+    }
+    f32_bits(if (a > b) == max { a } else { b })
+}
+
 fn ftz(x: f32) -> f32 {
     if x.is_subnormal() { 0.0f32.copysign(x) } else { x }
 }
@@ -492,6 +525,12 @@ fn ftz(x: f32) -> f32 {
 /// f32 inputs (or an exact f32 product), so their sum is s + e exactly.
 fn round_sum(a: f64, b: f64, rnd: Rnd) -> f32 {
     let s = a + b;
+    if s == 0.0 {
+        // an exact zero: e is 0 too. IEEE gives -0 for x + (-x) only when
+        // rounding down, and for (-0) + (-0) always
+        let neg = if a == 0.0 && b == 0.0 { a.is_sign_negative() && b.is_sign_negative() } else { rnd == Rnd::Rm };
+        return if neg || (rnd == Rnd::Rm && (a.is_sign_negative() || b.is_sign_negative())) { -0.0 } else { 0.0 };
+    }
     // two-sum: the rounding error of s, exactly
     let bb = s - a;
     let e = (a - (s - bb)) + (b - bb);
@@ -516,9 +555,11 @@ fn round_exact(s: f64, e: f64, rnd: Rnd) -> f32 {
     match rnd {
         Rnd::Rn => {
             // s exactly halfway between two floats: e decides
-            if side != 0 && r.is_finite() {
+            if side != 0 {
                 let other = if side > 0 { r.next_up() } else { r.next_down() };
-                let mid = (rf + other as f64) / 2.0;
+                // inf stands for 2^128 here, so the overflow midpoint works too
+                let big = |x: f32| if x.is_infinite() { 2f64.powi(128).copysign(x as f64) } else { x as f64 };
+                let mid = (big(r) + big(other)) / 2.0;
                 if s == mid && e != 0.0 {
                     return if (e > 0.0) == (other > r) { other } else { r };
                 }
@@ -659,6 +700,19 @@ mod tests {
         let half = (2.0f64).powi(-24);
         assert_eq!(round_exact(1.0 + half, 0.0, Rnd::Rn), 1.0);
         assert_eq!(round_exact(1.0 + half, 1e-30, Rnd::Rn), 1.0f32.next_up());
+        // just below the overflow midpoint: FLT_MAX, not inf
+        let mid = 2f64.powi(128) - 2f64.powi(103);
+        assert_eq!(round_sum(mid, -2f64.powi(-149), Rnd::Rn), f32::MAX);
+        assert_eq!(round_sum(-mid, 2f64.powi(-149), Rnd::Rn), -f32::MAX);
+        // exact zeros: -0 only when rounding down, or for -0 + -0
+        assert!(round_sum(1.0, -1.0, Rnd::Rm).is_sign_negative());
+        assert!(round_sum(1.0, -1.0, Rnd::Rn).is_sign_positive());
+        assert!(round_sum(-0.0, -0.0, Rnd::Rn).is_sign_negative());
+        assert!(round_sum(-0.0, 0.0, Rnd::Rn).is_sign_positive());
+        // max/min on signed zeros and NaN
+        assert_eq!(fminmax(0.0, -0.0, true), 0);
+        assert_eq!(fminmax(0.0, -0.0, false), 0x8000_0000);
+        assert_eq!(fminmax(f32::NAN, 2.0, true), f32_bits(2.0));
     }
 
     #[test]
