@@ -141,7 +141,12 @@ pub enum Op {
     Cvt { sat: bool, rnd: Option<Rnd>, int_rnd: bool },
     Fma(Rnd),
     Div,
+    /// integer division and remainder (Div is f32 only)
+    IDiv,
+    Rem,
     Rcp { approx: bool },
+    /// sqrt.rn.f32, correctly rounded
+    Sqrt,
     Ex2,
     ShflDown,
     ShflBfly,
@@ -395,9 +400,15 @@ fn entry(p: &mut P, module_shared: &[(usize, String, usize)]) -> Kernel {
     while !p.eat(')') {
         assert!(p.is_id(".param"), "param list: {:?}", p.peek());
         p.next();
+        // a struct passed by value: .param .align N .b8 name[size]
+        let mut lead_align = None;
+        if p.is_id(".align") {
+            p.next();
+            lead_align = Some(p.num() as usize);
+        }
         let ty = p.id();
         let mut size = Ty::parse(ty.trim_start_matches('.')).unwrap_or_else(|| panic!("param type {ty}")).bytes();
-        let mut align = size;
+        let mut align = lead_align.unwrap_or(size);
         if p.is_id(".ptr") {
             p.next();
         }
@@ -708,8 +719,11 @@ fn decode(
         "selp" => Op::Selp,
         "cvt" => Op::Cvt { sat: has("sat"), rnd: r, int_rnd: mods.iter().any(|m| matches!(*m, "rni" | "rzi" | "rmi" | "rpi")) },
         "fma" => Op::Fma(r.expect("fma rounding")),
-        "div" => Op::Div,
+        "div" if ty == Ty::F32 => Op::Div,
+        "div" => Op::IDiv,
+        "rem" => Op::Rem,
         "rcp" => Op::Rcp { approx: has("approx") },
+        "sqrt" if has("rn") => Op::Sqrt,
         "ex2" => Op::Ex2,
         "shfl" if has("down") => Op::ShflDown,
         "shfl" if has("bfly") => Op::ShflBfly,
@@ -743,7 +757,10 @@ mod tests {
     #[test]
     fn parses_the_committed_ptx() {
         let m = parse(include_str!("../ptx/clang/kernels.ptx"));
-        assert_eq!(m.kernels.len(), 27);
+        assert_eq!(m.kernels.len(), 42);
+        let adam = m.kernel("adamw_step");
+        // w, grad, m, v pointers, then AdamConsts (9 floats) and size_t n
+        assert_eq!(adam.params.iter().map(|p| (p.1, p.2)).collect::<Vec<_>>(), vec![(0, 8), (8, 8), (16, 8), (24, 8), (32, 36), (72, 8)]);
         let va = m.kernel("vector_add");
         assert_eq!(va.params.len(), 4);
         assert_eq!(va.param_bytes, 28);

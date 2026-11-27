@@ -56,6 +56,9 @@ fn cost(i: &Inst) -> (u32, Unit) {
         Op::Rcp { approx: true } => (1, Unit::Sfu),
         Op::Rcp { approx: false } => (7, Unit::Sfu),
         Op::Div => (9, Unit::Sfu),
+        // integer division is a software sequence on the GPU (unverified counts)
+        Op::IDiv | Op::Rem => (if wide { 70 } else { 20 }, Unit::Alu),
+        Op::Sqrt => (8, Unit::Sfu), // MUFU.RSQ, Newton steps and a fix-up (unverified count)
         // no 32-bit integer multiplier on Maxwell/Pascal: 3 XMADs, or a shift
         Op::MulLo | Op::MadLo if i.ty != Ty::F32 => {
             if imm_pow2(2) && i.op == Op::MulLo {

@@ -72,11 +72,15 @@ pub struct Params {
     pub bytes: Vec<u8>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Arg {
     Ptr(u64),
     I32(i32),
+    U64(u64),
     F32(f32),
+    Bool(bool),
+    /// a struct passed by value, as its bytes
+    Bytes(&'static [u8]),
 }
 
 impl Params {
@@ -88,6 +92,9 @@ impl Params {
                 Arg::Ptr(p) => p.to_le_bytes().to_vec(),
                 Arg::I32(x) => x.to_le_bytes().to_vec(),
                 Arg::F32(x) => x.to_le_bytes().to_vec(),
+                Arg::U64(x) => x.to_le_bytes().to_vec(),
+                Arg::Bool(b) => vec![*b as u8],
+                Arg::Bytes(b) => b.to_vec(),
             };
             assert_eq!(v.len(), *size, "{}: argument size", k.name);
             bytes[*off..off + size].copy_from_slice(&v);
@@ -462,12 +469,31 @@ impl Warp {
                 f32_bits(round_sum(f(1) as f64 * f(2) as f64, f(3) as f64, rnd))
             }
             Op::Div => f32_bits(f(1) / f(2)),
+            Op::IDiv | Op::Rem => {
+                let (a, b) = (v(1), v(2));
+                let div = i.op == Op::IDiv;
+                match ty {
+                    // division by zero gives an unspecified value on the GPU; these
+                    // kernels never divide by zero, so stop instead of guessing
+                    _ if mask_ty(b, ty) == 0 => panic!("integer division by zero"),
+                    Ty::S32 => {
+                        let (x, y) = (a as u32 as i32, b as u32 as i32);
+                        (if div { x.wrapping_div(y) } else { x.wrapping_rem(y) }) as u32 as u64
+                    }
+                    Ty::S64 => (if div { (a as i64).wrapping_div(b as i64) } else { (a as i64).wrapping_rem(b as i64) }) as u64,
+                    _ => {
+                        let (x, y) = (mask_ty(a, ty), mask_ty(b, ty));
+                        if div { x / y } else { x % y }
+                    }
+                }
+            }
             Op::Rcp { approx } => {
                 let x = if approx { ftz(f(1)) } else { f(1) };
                 let y = 1.0 / x;
                 f32_bits(if approx { ftz(y) } else { y })
             }
             Op::Ex2 => f32_bits(ftz(ftz(f(1)).exp2())),
+            Op::Sqrt => f32_bits(f(1).sqrt()),
             op => panic!("alu: {op:?}"),
         };
         let dty = match i.op {
@@ -632,6 +658,8 @@ fn cvt(dst: Ty, src: Ty, v: u64, sat: bool) -> u64 {
             let x = if sat { if x.is_nan() { 0.0 } else { x.clamp(0.0, 1.0) } } else { x };
             f32_bits(x)
         }
+        (Ty::F32, Ty::S32) => f32_bits(v as u32 as i32 as f32), // cvt.rn: nearest
+        (Ty::F32, Ty::U32) => f32_bits(v as u32 as f32),
         (Ty::U64, Ty::U32) | (Ty::B64, Ty::U32) => v & 0xffff_ffff,
         (Ty::S64, Ty::S32) => v as u32 as i32 as i64 as u64,
         (Ty::U32, Ty::U64) | (Ty::S32, Ty::S64) | (Ty::U32, Ty::S64) => v & 0xffff_ffff,
