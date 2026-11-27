@@ -1,0 +1,61 @@
+{
+ "source_commit": "762c972705f45c31b5ffab35f4f264216ef88d6a",
+ "snippets": {
+  "vector_add": {
+   "file": "kernels/vector_add.cu",
+   "lines": [
+    11,
+    17
+   ],
+   "sha256": "472b7ffdafd0cf4fd14b2f0f9c192b1c9343d2678cd57ca2f706a75ed88c1950"
+  },
+  "elementwise": {
+   "file": "kernels/elementwise.cu",
+   "lines": [
+    24,
+    79
+   ],
+   "sha256": "35a2903010b16a08e014b7a773b0609aece45b16ead7eaa96c3254e7242e2388"
+  },
+  "reduction": {
+   "file": "kernels/reduction.cu",
+   "lines": [
+    25,
+    96
+   ],
+   "sha256": "63afdbdd301ccc2d36051c22381882884e9a9ef3a43480ac5e5573b2e4be0429"
+  },
+  "softmax": {
+   "file": "kernels/softmax.cu",
+   "lines": [
+    38,
+    192
+   ],
+   "sha256": "2befd0d7d46ffc91485f550fd99ba1ecc7f5592d945056306625379c3389b918"
+  },
+  "matmul_naive": {
+   "file": "kernels/matmul_naive.cu",
+   "lines": [
+    43,
+    72
+   ],
+   "sha256": "b0e76595c91f3edabc3bd140ddfee1936329bdfd73029a87e4e77c5e54dbe2ba"
+  },
+  "matmul_tiled": {
+   "file": "kernels/matmul_tiled.cu",
+   "lines": [
+    44,
+    84
+   ],
+   "sha256": "f5de0b1faeaa15356c2b075f5b2674b4c9d7492289361a95057ea66fc8eafd98"
+  },
+  "matmul_blocked": {
+   "file": "kernels/matmul_blocked.cu",
+   "lines": [
+    47,
+    231
+   ],
+   "sha256": "9695f2cd7b60bfb86d42c1d58c2002407d6967a745504e1c27b91ccae4ca1ace"
+  }
+ }
+}
