@@ -1,0 +1,7 @@
+line,kernel,threads,registers,shared,blocks_per_sm,occupancy
+199,naive rows,1024,32,0,2,100%
+200,naive cols,1024,32,0,2,100%
+201,tiled 16,256,27,2 KB,8,100%
+202,tiled 32,1024,28,8 KB,2,100%
+203,1d,512,64,4 KB,2,50%
+204,2d,256,120,8 KB,2,25%

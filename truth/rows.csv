@@ -1,0 +1,256 @@
+id,table,line,kernel,shape,ms,as_printed,role
+vector_add/vector_add/n=16777223,vector_add,66,vector add,n=16777223,0.555,0.555 ms,phase1
+elementwise/relu_forward/n=16777223,elementwise,74,relu forward,n=16777223,0.371,"0.371 ms, 361.5 GB/s",calibration
+elementwise/relu_backward/n=16777223,elementwise,74,relu backward,n=16777223,0.741,"0.741 ms, 362.5 GB/s",phase1
+elementwise/tanh_forward/n=16777223,elementwise,75,tanh forward,n=16777223,0.372,"0.372 ms, 361.2 GB/s",phase1
+elementwise/tanh_backward/n=16777223,elementwise,75,tanh backward,n=16777223,0.743,"0.743 ms, 361.2 GB/s",phase1
+elementwise/sigmoid_forward/n=16777223,elementwise,76,sigmoid forward,n=16777223,0.371,"0.371 ms, 361.4 GB/s",phase1
+elementwise/sigmoid_backward/n=16777223,elementwise,76,sigmoid backward,n=16777223,0.741,"0.741 ms, 362.4 GB/s",phase1
+elementwise/gelu_forward/n=16777223,elementwise,77,gelu forward,n=16777223,0.371,"0.371 ms, 361.8 GB/s",phase1
+elementwise/gelu_backward/n=16777223,elementwise,77,gelu backward,n=16777223,0.74,"0.740 ms, 362.8 GB/s",phase1
+elementwise/memcpy_d2d/64MiB,elementwise,78,memcpy d2d,64MiB,0.378,"0.378 ms, 354.8 GB/s",phase1
+reduction/atomic/n=16777223,reduction,88,atomic,n=16777223,27.4,27.4 ms,calibration
+reduction/shared_tree/n=16777223,reduction,89,shared tree,n=16777223,0.52,0.520 ms,phase1
+reduction/shuffle/n=16777223,reduction,90,shuffle,n=16777223,0.191,0.191 ms,phase1
+reduction/cub/n=16777223,reduction,91,cub,n=16777223,0.186,0.186 ms,not_simulated
+softmax/naive/65536x256,softmax,105,naive,65536x256,20.7,"20.7 ms, 6.5 GB/s",phase1
+softmax/naive/4096x4096,softmax,105,naive,4096x4096,3.15,"3.15 ms, 42.6 GB/s",phase1
+softmax/naive/256x65536,softmax,105,naive,256x65536,49,"49.0 ms, 2.7 GB/s",phase1
+softmax/block/65536x256,softmax,106,block,65536x256,0.646,"0.646 ms, 207.8 GB/s",phase1
+softmax/block/4096x4096,softmax,106,block,4096x4096,0.769,"0.769 ms, 174.6 GB/s",phase1
+softmax/block/256x65536,softmax,106,block,256x65536,0.999,"0.999 ms, 134.4 GB/s",phase1
+softmax/online/65536x256,softmax,107,online,65536x256,1.174,"1.174 ms, 114.4 GB/s",phase1
+softmax/online/4096x4096,softmax,107,online,4096x4096,0.58,"0.580 ms, 231.3 GB/s",phase1
+softmax/online/256x65536,softmax,107,online,256x65536,0.789,"0.789 ms, 170.2 GB/s",phase1
+softmax/backward/65536x256,softmax,108,backward,65536x256,0.745,"0.745 ms, 360.2 GB/s",phase1
+softmax/backward/4096x4096,softmax,108,backward,4096x4096,1.138,"1.138 ms, 235.9 GB/s",phase1
+softmax/backward/256x65536,softmax,108,backward,256x65536,1.216,"1.216 ms, 220.9 GB/s",phase1
+matmul_naive/rows/256,matmul_naive,125,rows,256,0.687591,48.8 GFLOPS,phase1
+matmul_naive/rows/512,matmul_naive,125,rows,512,4.48889,59.8,phase1
+matmul_naive/rows/1024,matmul_naive,125,rows,1024,32.3416,66.4,phase1
+matmul_naive/rows/2048,matmul_naive,125,rows,2048,229.065,75.0,phase1
+matmul_naive/rows/4096,matmul_naive,125,rows,4096,2617.88,52.5 (2617 ms),phase1
+matmul_naive/cols/256,matmul_naive,126,cols,256,0.120743,277.9,phase1
+matmul_naive/cols/512,matmul_naive,126,cols,512,0.775825,346.0,phase1
+matmul_naive/cols/1024,matmul_naive,126,cols,1024,5.79149,370.8,phase1
+matmul_naive/cols/2048,matmul_naive,126,cols,2048,35.2191,487.8,calibration
+matmul_naive/cols/4096,matmul_naive,126,cols,4096,293.109,468.9 (293 ms),phase1
+matmul_naive/cublasSgemm/256,matmul_naive,127,cublasSgemm,256,0.0103403,3245,not_simulated
+matmul_naive/cublasSgemm/512,matmul_naive,127,cublasSgemm,512,0.0606223,4428,not_simulated
+matmul_naive/cublasSgemm/1024,matmul_naive,127,cublasSgemm,1024,0.237448,9044,not_simulated
+matmul_naive/cublasSgemm/2048,matmul_naive,127,cublasSgemm,2048,1.69611,10129,not_simulated
+matmul_naive/cublasSgemm/4096,matmul_naive,127,cublasSgemm,4096,13.9546,9849 (13.95 ms),not_simulated
+"matmul_tiled/naive,_columns_across_the_warp/256",matmul_tiled,143,"naive, columns across the warp",256,0.120138,279.3 GFLOPS,phase1
+"matmul_tiled/naive,_columns_across_the_warp/512",matmul_tiled,143,"naive, columns across the warp",512,0.77026,348.5,phase1
+"matmul_tiled/naive,_columns_across_the_warp/1024",matmul_tiled,143,"naive, columns across the warp",1024,5.24032,409.8,phase1
+"matmul_tiled/naive,_columns_across_the_warp/2048",matmul_tiled,143,"naive, columns across the warp",2048,36.077,476.2,phase1
+"matmul_tiled/naive,_columns_across_the_warp/4096",matmul_tiled,143,"naive, columns across the warp",4096,300.347,457.6 (300 ms),phase1
+"matmul_tiled/tiled,_T=16/256",matmul_tiled,144,"tiled, T=16",256,0.0357304,939.1,phase1
+"matmul_tiled/tiled,_T=16/512",matmul_tiled,144,"tiled, T=16",512,0.211084,1271.7,phase1
+"matmul_tiled/tiled,_T=16/1024",matmul_tiled,144,"tiled, T=16",1024,1.69067,1270.2,phase1
+"matmul_tiled/tiled,_T=16/2048",matmul_tiled,144,"tiled, T=16",2048,12.3144,1395.1,phase1
+"matmul_tiled/tiled,_T=16/4096",matmul_tiled,144,"tiled, T=16",4096,97.8352,1404.8 (97.8 ms),phase1
+"matmul_tiled/tiled,_T=32/256",matmul_tiled,145,"tiled, T=32",256,0.0371095,904.2,phase1
+"matmul_tiled/tiled,_T=32/512",matmul_tiled,145,"tiled, T=32",512,0.220155,1219.3,phase1
+"matmul_tiled/tiled,_T=32/1024",matmul_tiled,145,"tiled, T=32",1024,1.63905,1310.2,phase1
+"matmul_tiled/tiled,_T=32/2048",matmul_tiled,145,"tiled, T=32",2048,10.7448,1598.9,phase1
+"matmul_tiled/tiled,_T=32/4096",matmul_tiled,145,"tiled, T=32",4096,84.4271,1627.9 (84.4 ms),phase1
+matmul_tiled/cublasSgemm/256,matmul_tiled,146,cublasSgemm,256,0.0101373,3310,not_simulated
+matmul_tiled/cublasSgemm/512,matmul_tiled,146,cublasSgemm,512,0.0597852,4490,not_simulated
+matmul_tiled/cublasSgemm/1024,matmul_tiled,146,cublasSgemm,1024,0.280643,7652,not_simulated
+matmul_tiled/cublasSgemm/2048,matmul_tiled,146,cublasSgemm,2048,1.87512,9162,not_simulated
+matmul_tiled/cublasSgemm/4096,matmul_tiled,146,cublasSgemm,4096,14.3375,9586 (14.3 ms),not_simulated
+"matmul_blocked/tiled,_T=32/256",matmul_blocked,162,"tiled, T=32",256,0.0371095,904.2 GFLOPS,phase1
+"matmul_blocked/tiled,_T=32/512",matmul_blocked,162,"tiled, T=32",512,0.219831,1221.1,phase1
+"matmul_blocked/tiled,_T=32/1024",matmul_blocked,162,"tiled, T=32",1024,1.6408,1308.8,phase1
+"matmul_blocked/tiled,_T=32/2048",matmul_blocked,162,"tiled, T=32",2048,10.3462,1660.5,phase1
+"matmul_blocked/tiled,_T=32/4096",matmul_blocked,162,"tiled, T=32",4096,83.7277,1641.5 (83.7 ms),phase1
+matmul_blocked/1d/256,matmul_blocked,163,1d,256,0.0429195,781.8,phase1
+matmul_blocked/1d/512,matmul_blocked,163,1d,512,0.215386,1246.3,phase1
+matmul_blocked/1d/1024,matmul_blocked,163,1d,1024,1.18039,1819.3,phase1
+matmul_blocked/1d/2048,matmul_blocked,163,1d,2048,7.07981,2426.6,phase1
+matmul_blocked/1d/4096,matmul_blocked,163,1d,4096,53.4844,2569.7 (53.5 ms),phase1
+matmul_blocked/2d/256,matmul_blocked,164,2d,256,0.125531,267.3,phase1
+matmul_blocked/2d/512,matmul_blocked,164,2d,512,0.281852,952.4,phase1
+matmul_blocked/2d/1024,matmul_blocked,164,2d,1024,1.43299,1498.6,phase1
+matmul_blocked/2d/2048,matmul_blocked,164,2d,2048,5.89685,2913.4,phase1
+matmul_blocked/2d/4096,matmul_blocked,164,2d,4096,37.786,3637.3 (37.8 ms),phase1
+matmul_blocked/cublasSgemm/256,matmul_blocked,165,cublasSgemm,256,0.0100764,3330,not_simulated
+matmul_blocked/cublasSgemm/512,matmul_blocked,165,cublasSgemm,512,0.0594937,4512,not_simulated
+matmul_blocked/cublasSgemm/1024,matmul_blocked,165,cublasSgemm,1024,0.279003,7697,not_simulated
+matmul_blocked/cublasSgemm/2048,matmul_blocked,165,cublasSgemm,2048,1.86373,9218,not_simulated
+matmul_blocked/cublasSgemm/4096,matmul_blocked,165,cublasSgemm,4096,14.0775,9763 (14.1 ms),not_simulated
+matmul_float4/2d/256,matmul_float4,182,2d,256,0.127875,262.4 GFLOPS,phase2
+matmul_float4/2d/512,matmul_float4,182,2d,512,0.287651,933.2,phase2
+matmul_float4/2d/1024,matmul_float4,182,2d,1024,1.44505,1486.1,phase2
+matmul_float4/2d/2048,matmul_float4,182,2d,2048,5.29035,3247.4,phase2
+matmul_float4/2d/4096,matmul_float4,182,2d,4096,38.018,3615.1 (38.0 ms),phase2
+"matmul_float4/2d,_float4/256",matmul_float4,183,"2d, float4",256,0.0588365,570.3,phase2
+"matmul_float4/2d,_float4/512",matmul_float4,183,"2d, float4",512,0.130315,2059.9,phase2
+"matmul_float4/2d,_float4/1024",matmul_float4,183,"2d, float4",1024,0.579008,3708.9,phase2
+"matmul_float4/2d,_float4/2048",matmul_float4,183,"2d, float4",2048,2.59401,6622.9,phase2
+"matmul_float4/2d,_float4/4096",matmul_float4,183,"2d, float4",4096,19.6766,6984.9 (19.7 ms),phase2
+matmul_float4/cublasSgemm/256,matmul_float4,184,cublasSgemm,256,0.0103023,3257,not_simulated
+matmul_float4/cublasSgemm/512,matmul_float4,184,cublasSgemm,512,0.0608697,4410,not_simulated
+matmul_float4/cublasSgemm/1024,matmul_float4,184,cublasSgemm,1024,0.283048,7587,not_simulated
+matmul_float4/cublasSgemm/2048,matmul_float4,184,cublasSgemm,2048,1.72471,9961,not_simulated
+matmul_float4/cublasSgemm/4096,matmul_float4,184,cublasSgemm,4096,14.0977,9749 (14.1 ms),not_simulated
+resources/naive_rows/4096,resources,199,naive rows,4096,2617.6,2617.6,phase1
+resources/naive_cols/4096,resources,200,naive cols,4096,297.8,297.8,phase1
+resources/tiled_16/4096,resources,201,tiled 16,4096,98.8,98.8,phase1
+resources/tiled_32/4096,resources,202,tiled 32,4096,83.6,83.6,phase1
+resources/1d/4096,resources,203,1d,4096,54.3,54.3,phase1
+resources/2d/4096,resources,204,2d,4096,38.1,38.1,phase1
+resources/cublasSgemm/4096,resources,205,cublasSgemm,4096,15,15.0,not_simulated
+linear/blocked_forward/64x784->128,linear,226,blocked forward,64x784->128,0.255,0.255 ms (50 GFLOPS),phase2
+linear/blocked_backward/64x784->128,linear,226,blocked backward,64x784->128,0.095,0.095 ms (270),phase2
+linear/cublas_forward/64x784->128,linear,226,cublas forward,64x784->128,0.014,0.014 ms (925),not_simulated
+linear/cublas_backward/64x784->128,linear,226,cublas backward,64x784->128,0.014,0.014 ms (1864),not_simulated
+linear/blocked_forward/1024x784->128,linear,227,blocked forward,1024x784->128,0.392,0.392 ms (525),phase2
+linear/blocked_backward/1024x784->128,linear,227,blocked backward,1024x784->128,0.601,0.601 ms (684),phase2
+linear/cublas_forward/1024x784->128,linear,227,cublas forward,1024x784->128,0.042,0.042 ms (4914),not_simulated
+linear/cublas_backward/1024x784->128,linear,227,cublas backward,1024x784->128,0.087,0.087 ms (4715),not_simulated
+linear/blocked_forward/1024x1024->1024,linear,228,blocked forward,1024x1024->1024,1.21,1.21 ms (1771),phase2
+linear/blocked_backward/1024x1024->1024,linear,228,blocked backward,1024x1024->1024,2.34,2.34 ms (1832),phase2
+linear/cublas_forward/1024x1024->1024,linear,228,cublas forward,1024x1024->1024,0.25,0.250 ms (8582),not_simulated
+linear/cublas_backward/1024x1024->1024,linear,228,cublas backward,1024x1024->1024,0.486,0.486 ms (8833),not_simulated
+linear/blocked_forward/4096x4096->4096,linear,229,blocked forward,4096x4096->4096,37.6,37.6 ms (3656),phase2
+linear/blocked_backward/4096x4096->4096,linear,229,blocked backward,4096x4096->4096,76.7,76.7 ms (3582),phase2
+linear/cublas_forward/4096x4096->4096,linear,229,cublas forward,4096x4096->4096,12.7,12.7 ms (10846),not_simulated
+linear/cublas_backward/4096x4096->4096,linear,229,cublas backward,4096x4096->4096,25,25.0 ms (10997),not_simulated
+cross_entropy/thread_per_row/1677721x10,cross_entropy,247,thread per row,1677721x10,1.644,"1.644 ms, 40.8 GB/s",phase2
+cross_entropy/warp_per_row/1677721x10,cross_entropy,247,warp per row,1677721x10,3.427,"3.427 ms, 19.6",phase2
+cross_entropy/block_per_row/1677721x10,cross_entropy,247,block per row,1677721x10,21.09,"21.09 ms, 3.2",phase2
+cross_entropy/backward/1677721x10,cross_entropy,247,backward,1677721x10,0.622,"0.622 ms, 323.9",phase2
+cross_entropy/thread_per_row/524288x32,cross_entropy,248,thread per row,524288x32,1.215,"1.215 ms, 55.2",phase2
+cross_entropy/warp_per_row/524288x32,cross_entropy,248,warp per row,524288x32,0.937,"0.937 ms, 71.6",phase2
+cross_entropy/block_per_row/524288x32,cross_entropy,248,block per row,524288x32,6.548,"6.548 ms, 10.2",phase2
+cross_entropy/backward/524288x32,cross_entropy,248,backward,524288x32,0.578,"0.578 ms, 348.4",phase2
+cross_entropy/thread_per_row/262144x64,cross_entropy,249,thread per row,262144x64,1.613,"1.613 ms, 41.6",phase2
+cross_entropy/warp_per_row/262144x64,cross_entropy,249,warp per row,262144x64,0.523,"0.523 ms, 128.3",phase2
+cross_entropy/block_per_row/262144x64,cross_entropy,249,block per row,262144x64,3.416,"3.416 ms, 19.6",phase2
+cross_entropy/backward/262144x64,cross_entropy,249,backward,262144x64,0.57,"0.570 ms, 353.5",phase2
+cross_entropy/thread_per_row/65536x256,cross_entropy,250,thread per row,65536x256,3.566,"3.566 ms, 18.8",phase2
+cross_entropy/warp_per_row/65536x256,cross_entropy,250,warp per row,65536x256,0.237,"0.237 ms, 283.0",phase2
+cross_entropy/block_per_row/65536x256,cross_entropy,250,block per row,65536x256,1.176,"1.176 ms, 57.1",phase2
+cross_entropy/backward/65536x256,cross_entropy,250,backward,65536x256,0.573,"0.573 ms, 351.4",phase2
+cross_entropy/thread_per_row/16384x1024,cross_entropy,251,thread per row,16384x1024,1.442,"1.442 ms, 46.5",phase2
+cross_entropy/warp_per_row/16384x1024,cross_entropy,251,warp per row,16384x1024,0.202,"0.202 ms, 331.6",phase2
+cross_entropy/block_per_row/16384x1024,cross_entropy,251,block per row,16384x1024,0.364,"0.364 ms, 184.2",phase2
+cross_entropy/backward/16384x1024,cross_entropy,251,backward,16384x1024,0.599,"0.599 ms, 336.2",phase2
+cross_entropy/thread_per_row/4096x4096,cross_entropy,252,thread per row,4096x4096,1.411,"1.411 ms, 47.5",phase2
+cross_entropy/warp_per_row/4096x4096,cross_entropy,252,warp per row,4096x4096,0.227,"0.227 ms, 296.1",phase2
+cross_entropy/block_per_row/4096x4096,cross_entropy,252,block per row,4096x4096,0.223,"0.223 ms, 300.6",phase2
+cross_entropy/backward/4096x4096,cross_entropy,252,backward,4096x4096,0.585,"0.585 ms, 344.4",phase2
+cross_entropy/thread_per_row/333x50257,cross_entropy,253,thread per row,333x50257,16.64,"16.64 ms, 4.0",phase2
+cross_entropy/warp_per_row/333x50257,cross_entropy,253,warp per row,333x50257,0.534,"0.534 ms, 125.3",phase2
+cross_entropy/block_per_row/333x50257,cross_entropy,253,block per row,333x50257,0.266,"0.266 ms, 251.8",phase2
+cross_entropy/backward/333x50257,cross_entropy,253,backward,333x50257,0.567,"0.567 ms, 354.4",phase2
+optim/sgd/101770,optim,274,sgd,101770,0.0031,"0.0031 ms, 665 GB/s",phase2
+optim/adamw/101770,optim,274,adamw,101770,0.0046,"0.0046 ms, 624 GB/s",phase2
+optim/sgd/2^24,optim,275,sgd,2^24,0.969,"0.969 ms, 346 GB/s",phase2
+optim/adamw/2^24,optim,275,adamw,2^24,1.436,"1.436 ms, 327 GB/s",phase2
+split_k/128_x_128/64x128x784,split_k,304,128 x 128,64x128x784,0.321,0.321,phase2
+split_k/64_x_64/64x128x784,split_k,304,64 x 64,64x128x784,0.147,0.147,phase2
+"split_k/64_x_64,_2_parts/64x128x784",split_k,304,"64 x 64, 2 parts",64x128x784,0.078,0.078,phase2
+split_k/4_parts/64x128x784,split_k,304,4 parts,64x128x784,0.043,0.043,phase2
+split_k/8_parts/64x128x784,split_k,304,8 parts,64x128x784,0.026,0.026,phase2
+split_k/16_parts/64x128x784,split_k,304,16 parts,64x128x784,0.018,0.018,phase2
+split_k/128_x_128/784x128x64,split_k,305,128 x 128,784x128x64,0.047,0.047,phase2
+split_k/64_x_64/784x128x64,split_k,305,64 x 64,784x128x64,0.017,0.017,phase2
+"split_k/64_x_64,_2_parts/784x128x64",split_k,305,"64 x 64, 2 parts",784x128x64,0.018,0.018,phase2
+split_k/4_parts/784x128x64,split_k,305,4 parts,784x128x64,0.025,0.025,phase2
+split_k/8_parts/784x128x64,split_k,305,8 parts,784x128x64,0.038,0.038,phase2
+split_k/16_parts/784x128x64,split_k,305,16 parts,784x128x64,0.038,0.038,phase2
+split_k/128_x_128/64x784x128,split_k,306,128 x 128,64x784x128,0.064,0.064,phase2
+split_k/64_x_64/64x784x128,split_k,306,64 x 64,64x784x128,0.028,0.028,phase2
+"split_k/64_x_64,_2_parts/64x784x128",split_k,306,"64 x 64, 2 parts",64x784x128,0.019,0.019,phase2
+split_k/4_parts/64x784x128,split_k,306,4 parts,64x784x128,0.017,0.017,phase2
+split_k/8_parts/64x784x128,split_k,306,8 parts,64x784x128,0.025,0.025,phase2
+split_k/16_parts/64x784x128,split_k,306,16 parts,64x784x128,0.037,0.037,phase2
+split_k/128_x_128/1024x128x784,split_k,307,128 x 128,1024x128x784,0.468,0.468,phase2
+split_k/64_x_64/1024x128x784,split_k,307,64 x 64,1024x128x784,0.2,0.200,phase2
+"split_k/64_x_64,_2_parts/1024x128x784",split_k,307,"64 x 64, 2 parts",1024x128x784,0.123,0.123,phase2
+split_k/4_parts/1024x128x784,split_k,307,4 parts,1024x128x784,0.13,0.130,phase2
+split_k/8_parts/1024x128x784,split_k,307,8 parts,1024x128x784,0.13,0.130,phase2
+split_k/16_parts/1024x128x784,split_k,307,16 parts,1024x128x784,0.156,0.156,phase2
+split_k/128_x_128/1024x784x128,split_k,308,128 x 128,1024x784x128,0.15,0.150,phase2
+split_k/64_x_64/1024x784x128,split_k,308,64 x 64,1024x784x128,0.098,0.098,phase2
+"split_k/64_x_64,_2_parts/1024x784x128",split_k,308,"64 x 64, 2 parts",1024x784x128,0.132,0.132,phase2
+split_k/4_parts/1024x784x128,split_k,308,4 parts,1024x784x128,0.166,0.166,phase2
+split_k/8_parts/1024x784x128,split_k,308,8 parts,1024x784x128,0.258,0.258,phase2
+split_k/16_parts/1024x784x128,split_k,308,16 parts,1024x784x128,0.462,0.462,phase2
+split_k/128_x_128/512x512x512,split_k,309,128 x 128,512x512x512,0.259,0.259,phase2
+split_k/64_x_64/512x512x512,split_k,309,64 x 64,512x512x512,0.118,0.118,phase2
+"split_k/64_x_64,_2_parts/512x512x512",split_k,309,"64 x 64, 2 parts",512x512x512,0.129,0.129,phase2
+split_k/4_parts/512x512x512,split_k,309,4 parts,512x512x512,0.135,0.135,phase2
+split_k/8_parts/512x512x512,split_k,309,8 parts,512x512x512,0.154,0.154,phase2
+split_k/16_parts/512x512x512,split_k,309,16 parts,512x512x512,0.2,0.200,phase2
+split_k/128_x_128/1024x1024x1024,split_k,310,128 x 128,1024x1024x1024,1.175,1.175,phase2
+split_k/64_x_64/1024x1024x1024,split_k,310,64 x 64,1024x1024x1024,0.867,0.867,phase2
+"split_k/64_x_64,_2_parts/1024x1024x1024",split_k,310,"64 x 64, 2 parts",1024x1024x1024,0.828,0.828,phase2
+split_k/4_parts/1024x1024x1024,split_k,310,4 parts,1024x1024x1024,0.788,0.788,phase2
+split_k/8_parts/1024x1024x1024,split_k,310,8 parts,1024x1024x1024,0.827,0.827,phase2
+split_k/16_parts/1024x1024x1024,split_k,310,16 parts,1024x1024x1024,1.018,1.018,phase2
+split_k/128_x_128/2048x2048x2048,split_k,311,128 x 128,2048x2048x2048,5.214,5.214,phase2
+split_k/64_x_64/2048x2048x2048,split_k,311,64 x 64,2048x2048x2048,5.538,5.538,phase2
+"split_k/64_x_64,_2_parts/2048x2048x2048",split_k,311,"64 x 64, 2 parts",2048x2048x2048,5.588,5.588,phase2
+split_k/4_parts/2048x2048x2048,split_k,311,4 parts,2048x2048x2048,5.805,5.805,phase2
+split_k/8_parts/2048x2048x2048,split_k,311,8 parts,2048x2048x2048,6.319,6.319,phase2
+split_k/16_parts/2048x2048x2048,split_k,311,16 parts,2048x2048x2048,6.108,6.108,phase2
+split_k/128_x_128/1024x4096x1024,split_k,312,128 x 128,1024x4096x1024,2.663,2.663,phase2
+split_k/64_x_64/1024x4096x1024,split_k,312,64 x 64,1024x4096x1024,2.915,2.915,phase2
+"split_k/64_x_64,_2_parts/1024x4096x1024",split_k,312,"64 x 64, 2 parts",1024x4096x1024,3.072,3.072,phase2
+split_k/4_parts/1024x4096x1024,split_k,312,4 parts,1024x4096x1024,3.36,3.360,phase2
+split_k/8_parts/1024x4096x1024,split_k,312,8 parts,1024x4096x1024,3.593,3.593,phase2
+split_k/16_parts/1024x4096x1024,split_k,312,16 parts,1024x4096x1024,3.926,3.926,phase2
+split_k/128_x_128/4096x4096x4096,split_k,313,128 x 128,4096x4096x4096,38.28,38.28,phase2
+split_k/64_x_64/4096x4096x4096,split_k,313,64 x 64,4096x4096x4096,43.08,43.08,phase2
+"split_k/64_x_64,_2_parts/4096x4096x4096",split_k,313,"64 x 64, 2 parts",4096x4096x4096,43.29,43.29,phase2
+split_k/4_parts/4096x4096x4096,split_k,313,4 parts,4096x4096x4096,44.51,44.51,phase2
+split_k/8_parts/4096x4096x4096,split_k,313,8 parts,4096x4096x4096,47.09,47.09,phase2
+split_k/16_parts/4096x4096x4096,split_k,313,16 parts,4096x4096x4096,52.39,52.39,phase2
+split_k/128_x_128/256x256x4096,split_k,314,128 x 128,256x256x4096,1.855,1.855,phase2
+split_k/64_x_64/256x256x4096,split_k,314,64 x 64,256x256x4096,0.81,0.810,phase2
+"split_k/64_x_64,_2_parts/256x256x4096",split_k,314,"64 x 64, 2 parts",256x256x4096,0.417,0.417,phase2
+split_k/4_parts/256x256x4096,split_k,314,4 parts,256x256x4096,0.227,0.227,phase2
+split_k/8_parts/256x256x4096,split_k,314,8 parts,256x256x4096,0.24,0.240,phase2
+split_k/16_parts/256x256x4096,split_k,314,16 parts,256x256x4096,0.253,0.253,phase2
+split_k/128_x_128/128x128x8192,split_k,315,128 x 128,128x128x8192,3.691,3.691,phase2
+split_k/64_x_64/128x128x8192,split_k,315,64 x 64,128x128x8192,1.641,1.641,phase2
+"split_k/64_x_64,_2_parts/128x128x8192",split_k,315,"64 x 64, 2 parts",128x128x8192,0.834,0.834,phase2
+split_k/4_parts/128x128x8192,split_k,315,4 parts,128x128x8192,0.43,0.430,phase2
+split_k/8_parts/128x128x8192,split_k,315,8 parts,128x128x8192,0.242,0.242,phase2
+split_k/16_parts/128x128x8192,split_k,315,16 parts,128x128x8192,0.137,0.137,phase2
+linear_auto/fixed_forward/64x784->128,linear_auto,324,fixed forward,64x784->128,0.332,0.332,phase2
+linear_auto/forward/64x784->128,linear_auto,324,forward,64x784->128,0.018,0.018,phase2
+linear_auto/fixed_backward/64x784->128,linear_auto,324,fixed backward,64x784->128,0.123,0.123,phase2
+linear_auto/backward/64x784->128,linear_auto,324,backward,64x784->128,0.039,0.039,phase2
+linear_auto/cublas_forward/64x784->128,linear_auto,324,cublas forward,64x784->128,0.018,0.018,not_simulated
+linear_auto/cublas_backward/64x784->128,linear_auto,324,cublas backward,64x784->128,0.017,0.017,not_simulated
+linear_auto/fixed_forward/64x128->10,linear_auto,325,fixed forward,64x128->10,0.068,0.068,phase2
+linear_auto/forward/64x128->10,linear_auto,325,forward,64x128->10,0.01,0.010,phase2
+linear_auto/fixed_backward/64x128->10,linear_auto,325,fixed backward,64x128->10,0.074,0.074,phase2
+linear_auto/backward/64x128->10,linear_auto,325,backward,64x128->10,0.022,0.022,phase2
+linear_auto/cublas_forward/64x128->10,linear_auto,325,cublas forward,64x128->10,0.007,0.007,not_simulated
+linear_auto/cublas_backward/64x128->10,linear_auto,325,cublas backward,64x128->10,0.011,0.011,not_simulated
+linear_auto/fixed_forward/1024x784->128,linear_auto,326,fixed forward,1024x784->128,0.48,0.480,phase2
+linear_auto/forward/1024x784->128,linear_auto,326,forward,1024x784->128,0.119,0.119,phase2
+linear_auto/fixed_backward/1024x784->128,linear_auto,326,fixed backward,1024x784->128,0.714,0.714,phase2
+linear_auto/backward/1024x784->128,linear_auto,326,backward,1024x784->128,0.233,0.233,phase2
+linear_auto/cublas_forward/1024x784->128,linear_auto,326,cublas forward,1024x784->128,0.047,0.047,not_simulated
+linear_auto/cublas_backward/1024x784->128,linear_auto,326,cublas backward,1024x784->128,0.096,0.096,not_simulated
+linear_auto/fixed_forward/1024x1024->1024,linear_auto,327,fixed forward,1024x1024->1024,1.28,1.280,phase2
+linear_auto/forward/1024x1024->1024,linear_auto,327,forward,1024x1024->1024,0.881,0.881,phase2
+linear_auto/fixed_backward/1024x1024->1024,linear_auto,327,fixed backward,1024x1024->1024,2.432,2.432,phase2
+linear_auto/backward/1024x1024->1024,linear_auto,327,backward,1024x1024->1024,1.931,1.931,phase2
+linear_auto/cublas_forward/1024x1024->1024,linear_auto,327,cublas forward,1024x1024->1024,0.25,0.250,not_simulated
+linear_auto/cublas_backward/1024x1024->1024,linear_auto,327,cublas backward,1024x1024->1024,0.484,0.484,not_simulated
+linear_auto/fixed_forward/4096x4096->4096,linear_auto,328,fixed forward,4096x4096->4096,38.57,38.57,phase2
+linear_auto/forward/4096x4096->4096,linear_auto,328,forward,4096x4096->4096,38.63,38.63,phase2
+linear_auto/fixed_backward/4096x4096->4096,linear_auto,328,fixed backward,4096x4096->4096,78.21,78.21,phase2
+linear_auto/backward/4096x4096->4096,linear_auto,328,backward,4096x4096->4096,78.41,78.41,phase2
+linear_auto/cublas_forward/4096x4096->4096,linear_auto,328,cublas forward,4096x4096->4096,12.75,12.75,not_simulated
+linear_auto/cublas_backward/4096x4096->4096,linear_auto,328,cublas backward,4096x4096->4096,24.74,24.74,not_simulated
+matmul_blocked/1d_68_registers/4096,matmul_blocked,171,1d 68 registers,4096,94.982,1447 GFLOPS,phase1
+cross_entropy/thread_per_row/64x10,cross_entropy,259,thread per row,64x10,0.0028,2.8 µs,calibration
