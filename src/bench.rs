@@ -114,6 +114,60 @@ fn step(kernel: &str, grid: Dim3, block: Dim3, args: Vec<Arg>) -> Step {
     Step { kernel: kernel.to_string(), grid, block, args }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Plan {
+    Fixed,
+    Auto,
+}
+
+/// linear.cu run(): a matmul with Big (128 x 128) or Small (64 x 64) tiles and
+/// K in `splits` parts, each a whole number of 8-wide steps, the parts added
+/// by add_parts.
+#[allow(clippy::too_many_arguments)]
+fn run_tiles(steps: &mut Vec<Step>, g: &mut Global, big: bool, ta: bool, tb: bool, a: u64, b: u64, c: u64, bias: u64, acc: bool, m: usize, n: usize, k: usize, splits: usize) {
+    let (bm, bn) = if big { (128, 128) } else { (64, 64) };
+    let k_chunk = k.div_ceil(splits).div_ceil(8) * 8;
+    let splits = k.div_ceil(k_chunk);
+    let tile = if big { "4TileILi128ELi128ELi8ELi8EE" } else { "4TileILi64ELi64ELi4ELi4EE" };
+    let name = format!("linear_k9matmul_2dINS_{tile}ELb{}ELb{}E", ta as u8, tb as u8);
+    let grid = Dim3::new((n as u32).div_ceil(bn), (m as u32).div_ceil(bm), splits as u32);
+    let dims = [Arg::I32(m as i32), Arg::I32(n as i32), Arg::I32(k as i32), Arg::I32(k_chunk as i32)];
+    if splits == 1 {
+        let mut args = vec![Arg::Ptr(a), Arg::Ptr(b), Arg::Ptr(c), Arg::Ptr(bias), Arg::Bool(acc)];
+        args.extend(dims);
+        steps.push(step(&name, grid, d1(256), args));
+    } else {
+        let parts = g.alloc(4 * splits * m * n);
+        let mut args = vec![Arg::Ptr(a), Arg::Ptr(b), Arg::Ptr(parts), Arg::Ptr(0), Arg::Bool(false)];
+        args.extend(dims);
+        steps.push(step(&name, grid, d1(256), args));
+        let mn = (m * n) as u64;
+        steps.push(step("add_parts", d1(mn.div_ceil(256) as u32), d1(256),
+            vec![Arg::Ptr(parts), Arg::I32(splits as i32), Arg::Ptr(c), Arg::Ptr(bias), Arg::Bool(acc), Arg::I32(m as i32), Arg::I32(n as i32)]));
+    }
+}
+
+/// linear.cu matmul(): FIXED always uses Big tiles; AUTO uses Big tiles from
+/// 8 blocks per SM up, else Small ones, splitting K when those give fewer
+/// than 2 blocks per SM (28 SMs).
+#[allow(clippy::too_many_arguments)]
+fn matmul_plan(steps: &mut Vec<Step>, g: &mut Global, plan: Plan, ta: bool, tb: bool, a: u64, b: u64, c: u64, bias: u64, acc: bool, m: usize, n: usize, k: usize) {
+    let sms = 28usize;
+    if plan == Plan::Fixed {
+        return run_tiles(steps, g, true, ta, tb, a, b, c, bias, acc, m, n, k, 1);
+    }
+    let big = m.div_ceil(128) * n.div_ceil(128);
+    if big >= 8 * sms {
+        return run_tiles(steps, g, true, ta, tb, a, b, c, bias, acc, m, n, k, 1);
+    }
+    let small = m.div_ceil(64) * n.div_ceil(64);
+    let mut splits = 1;
+    if small < 2 * sms {
+        splits = (2 * sms).div_ceil(small).min((k / 32).max(1));
+    }
+    run_tiles(steps, g, false, ta, tb, a, b, c, bias, acc, m, n, k, splits)
+}
+
 /// Set up the buffers and launches for one row id of truth/rows.csv.
 /// Returns None for rows that are not simulated yet.
 pub fn prepare(id: &str) -> Option<Prepared> {
@@ -163,6 +217,107 @@ pub fn prepare(id: &str) -> Option<Prepared> {
             }
             let (row_loss, stats) = (g.alloc(4 * rows), g.alloc(8 * rows));
             vec![step("ce_forward_thread", d1(1), d1(T), vec![Arg::Ptr(x), Arg::Ptr(labels), Arg::Ptr(row_loss), Arg::Ptr(stats), Arg::I32(rows as i32), Arg::I32(cols as i32)])]
+        }
+        ("cross_entropy", k) => {
+            let (rows, cols) = shape.split_once('x').map(|(a, b)| (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap()))?;
+            let x = buf(&mut g, &r.vec(rows * cols, -10.0, 10.0));
+            let labels = g.alloc(4 * rows);
+            for i in 0..rows {
+                let o = labels as usize + 4 * i;
+                g.mem[o..o + 4].copy_from_slice(&(((i * 7) % cols) as i32).to_le_bytes());
+            }
+            let (row_loss, stats, loss) = (g.alloc(4 * rows), g.alloc(8 * rows), g.alloc(4));
+            let (ru, cu) = (rows as u32, cols as i32);
+            // each forward is timed together with its mean (cross_entropy.cu forward_*)
+            let mean = step("mean_rows", d1(1), d1(1024), vec![Arg::Ptr(row_loss), Arg::Ptr(loss), Arg::I32(rows as i32)]);
+            match k {
+                "thread_per_row" => vec![step("ce_forward_thread", d1(ru.div_ceil(T)), d1(T), vec![Arg::Ptr(x), Arg::Ptr(labels), Arg::Ptr(row_loss), Arg::Ptr(stats), Arg::I32(rows as i32), Arg::I32(cu)]), mean],
+                "warp_per_row" => vec![step("ce_forward_warp", d1(ru.div_ceil(T / 32)), d1(T), vec![Arg::Ptr(x), Arg::Ptr(labels), Arg::Ptr(row_loss), Arg::Ptr(stats), Arg::I32(rows as i32), Arg::I32(cu)]), mean],
+                "block_per_row" => vec![step("ce_forward_block", d1(ru), d1(T), vec![Arg::Ptr(x), Arg::Ptr(labels), Arg::Ptr(row_loss), Arg::Ptr(stats), Arg::I32(cu)]), mean],
+                "backward" => {
+                    // stats as the forward leaves them: m and 1/d per row
+                    let st: Vec<f32> = (0..rows).flat_map(|_| [10.0f32, 1.0 / cols as f32]).collect();
+                    g.write_f32(stats, &st);
+                    let (dloss, dx) = (buf(&mut g, &[1.0]), buf(&mut g, &vec![0.0; rows * cols]));
+                    let n = (rows * cols) as u64;
+                    vec![step("ce_backward", d1(n.div_ceil(T as u64) as u32), d1(T), vec![Arg::Ptr(x), Arg::Ptr(labels), Arg::Ptr(stats), Arg::Ptr(dloss), Arg::Ptr(dx), Arg::I32(rows as i32), Arg::I32(cu)])]
+                }
+                _ => return None,
+            }
+        }
+        ("optim", k) => {
+            let n: usize = if shape == "2^24" { 1 << 24 } else { shape.parse().ok()? };
+            let blocks = (n as u32).div_ceil(T).min(28 * 8); // optim.cu blocks_for
+            let (w, gr) = (buf(&mut g, &r.vec(n, -1.0, 1.0)), buf(&mut g, &r.vec(n, -1.0, 1.0)));
+            match k {
+                "sgd" => {
+                    let v = buf(&mut g, &r.vec(n, -1.0, 1.0));
+                    vec![step("sgd_step", d1(blocks), d1(T), vec![Arg::Ptr(w), Arg::Ptr(gr), Arg::Ptr(v), Arg::F32(0.05), Arg::F32(0.9), Arg::F32(0.0), Arg::U64(n as u64)])]
+                }
+                "adamw" => {
+                    let (m, v) = (buf(&mut g, &r.vec(n, -0.1, 0.1)), buf(&mut g, &r.vec(n, 0.0, 0.01)));
+                    let k = [1e-3f32, 0.9, 0.1, 0.999, 0.001, 1e-8, 0.99999, 10.0, 1000.0];
+                    let bytes: &'static [u8] = Box::leak(k.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>().into_boxed_slice());
+                    vec![step("adamw_step", d1(blocks), d1(T), vec![Arg::Ptr(w), Arg::Ptr(gr), Arg::Ptr(m), Arg::Ptr(v), Arg::Bytes(bytes), Arg::U64(n as u64)])]
+                }
+                _ => return None,
+            }
+        }
+        ("linear" | "linear_auto", k) => {
+            // R x I -> O: y (R, O) = x (R, I) @ W (I, O) + b
+            let (ri, o) = shape.split_once("->")?;
+            let (rr, ii) = ri.split_once('x')?;
+            let (rr, ii, o): (usize, usize, usize) = (rr.parse().ok()?, ii.parse().ok()?, o.parse().ok()?);
+            let x = buf(&mut g, &r.vec(rr * ii, -1.0, 1.0));
+            let w = buf(&mut g, &r.vec(ii * o, -0.1, 0.1));
+            let b = buf(&mut g, &r.vec(o, -0.1, 0.1));
+            let y = g.alloc(4 * rr * o);
+            let dy = buf(&mut g, &r.vec(rr * o, -1.0, 1.0));
+            let (dx, dw, db) = (g.alloc(4 * rr * ii), g.alloc(4 * ii * o), g.alloc(4 * o));
+            let fixed = table == "linear" || k.starts_with("fixed");
+            let plan = if fixed { Plan::Fixed } else { Plan::Auto };
+            let mut steps = Vec::new();
+            if k.ends_with("forward") {
+                matmul_plan(&mut steps, &mut g, plan, false, false, x, w, y, b, false, rr, o, ii);
+            } else {
+                matmul_plan(&mut steps, &mut g, plan, false, true, dy, w, dx, 0, true, rr, ii, o);
+                matmul_plan(&mut steps, &mut g, plan, true, false, x, dy, dw, 0, true, ii, o, rr);
+                steps.push(step("column_sum", d1((o as u32).div_ceil(32)), Dim3::new(32, 8, 1), vec![Arg::Ptr(dy), Arg::Ptr(db), Arg::I32(rr as i32), Arg::I32(o as i32)]));
+            }
+            steps
+        }
+        ("split_k", k) => {
+            let dims: Vec<usize> = shape.split('x').map(|v| v.parse().ok()).collect::<Option<Vec<_>>>()?;
+            let (mm, nn, kk) = (dims[0], dims[1], dims[2]);
+            let a = buf(&mut g, &r.vec(mm * kk, -1.0, 1.0));
+            let b = buf(&mut g, &r.vec(kk * nn, -1.0, 1.0));
+            let c = g.alloc(4 * mm * nn);
+            let (big, splits) = match k {
+                "128_x_128" => (true, 1),
+                "64_x_64" => (false, 1),
+                "64_x_64_2_parts" => (false, 2),
+                "4_parts" => (false, 4),
+                "8_parts" => (false, 8),
+                "16_parts" => (false, 16),
+                _ => return None,
+            };
+            let mut steps = Vec::new();
+            run_tiles(&mut steps, &mut g, big, false, false, a, b, c, 0, false, mm, nn, kk, splits);
+            steps
+        }
+        ("matmul_float4", k) => {
+            let n: usize = shape.parse().ok()?;
+            let a = buf(&mut g, &r.vec(n * n, -1.0, 1.0));
+            let b = buf(&mut g, &r.vec(n * n, -1.0, 1.0));
+            let c = g.alloc(4 * n * n);
+            let nu = n as u32;
+            let args = vec![Arg::Ptr(a), Arg::Ptr(b), Arg::Ptr(c), Arg::I32(n as i32), Arg::I32(n as i32), Arg::I32(n as i32)];
+            let name = match k {
+                "2d" => "matmul_2dILi128",
+                "2d_float4" => "matmul_2d_vec",
+                _ => return None,
+            };
+            vec![step(name, Dim3::new(nu.div_ceil(128), nu.div_ceil(128), 1), d1(256), args)]
         }
         ("reduction", "atomic") => {
             let (x, out) = (buf(&mut g, &r.vec(N, 0.0, 1.0)), g.alloc(4));
