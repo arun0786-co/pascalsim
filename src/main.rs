@@ -35,6 +35,7 @@ fn main() {
     let cfg = Config::default();
     let rows = std::fs::read_to_string("truth/rows.csv").expect("run from the repo root");
     let mut lines = Vec::new();
+    let mut missing: Vec<String> = Vec::new();
     println!("{:45} {:>10} {:>10} {:>8} {:>7}", "row", "measured", "predicted", "error", "wall s");
     for line in rows.lines().skip(1) {
         let cols = csv_fields(line);
@@ -46,7 +47,10 @@ fn main() {
         if !filters.is_empty() && !filters.iter().any(|f| id.contains(f.as_str())) {
             continue;
         }
-        let Some(mut p) = prepare(id) else { continue };
+        let Some(mut p) = prepare(id) else {
+            missing.push(id.to_string());
+            continue;
+        };
         let t = Instant::now();
         let r = time_row(&cfg, &m, &mut p);
         let wall = t.elapsed().as_secs_f64();
@@ -58,6 +62,9 @@ fn main() {
             r.ms, err, s.blocks_per_sm, s.warp_insts, s.l2_sectors, s.dram_sectors, wall
         ));
         std::io::stdout().flush().ok();
+    }
+    if !missing.is_empty() {
+        println!("\nno launch sequence yet for {} rows: {}", missing.len(), missing.join(" "));
     }
     if let Some(path) = out {
         let mut f = std::fs::File::create(&path).unwrap();

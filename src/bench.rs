@@ -213,7 +213,7 @@ pub fn prepare(id: &str) -> Option<Prepared> {
             let name = match (table, k) {
                 ("matmul_naive", "rows") | ("resources", "naive_rows") => "matmul_rows",
                 ("matmul_naive", "cols") | ("resources", "naive_cols") => "matmul_cols",
-                ("matmul_tiled", "naive") => "matmul_tiled_k12matmul_naive",
+                ("matmul_tiled", "naive_columns_across_the_warp") => "matmul_tiled_k12matmul_naive",
                 ("matmul_tiled", "tiled_T=16") | ("resources", "tiled_16") => "matmul_tiledILi16",
                 ("matmul_tiled", "tiled_T=32") | ("resources", "tiled_32") => "matmul_tiledILi32",
                 ("matmul_blocked", "tiled_T=32") => "blocked_k12matmul_tiled",
