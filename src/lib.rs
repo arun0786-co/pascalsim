@@ -4,5 +4,6 @@ pub mod config;
 pub mod func;
 pub mod mem;
 pub mod ptx;
+pub mod regs;
 pub mod schedule;
 pub mod timing;
