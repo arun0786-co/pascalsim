@@ -558,10 +558,15 @@ fn entry(p: &mut P, module_shared: &[(usize, String, usize)]) -> Kernel {
             add_shared(&mut syms, *a, n, *sz, &mut shared_bytes);
         }
     }
-    let insts: Vec<Inst> = raw
+    let mut insts: Vec<Inst> = raw
         .into_iter()
         .map(|(g, opc, ops)| decode(g, &opc, ops, &regs, &syms, &labels))
         .collect();
+    // reorder within basic blocks as ptxas would (schedule.rs);
+    // PASCALSIM_NO_SCHED=1 keeps clang's order, to measure the difference
+    if std::env::var("PASCALSIM_NO_SCHED").is_err() {
+        crate::schedule::schedule(&mut insts);
+    }
     let reconv = crate::cfg::reconvergence(&insts);
     Kernel {
         name,
