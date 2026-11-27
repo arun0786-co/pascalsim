@@ -179,7 +179,7 @@ def main():
         if (r["table"], r["kernel"], r["shape"]) in CALIBRATION:
             r["role"] = "calibration"
     for i, r in enumerate(out):
-        r["id"] = f"{r['table']}/{r['kernel']}/{r['shape']}".replace(" ", "_")
+        r["id"] = f"{r['table']}/{r['kernel']}/{r['shape']}".replace(",", "").replace(" ", "_")
     ids = [r["id"] for r in out]
     assert len(ids) == len(set(ids)), "duplicate ids"
     with open(OUT, "w", newline="") as f:
