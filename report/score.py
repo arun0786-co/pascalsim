@@ -106,6 +106,21 @@ def claims(rows):
     return out
 
 
+def choices(rows):
+    """For each split K shape: the layout measured fastest, the one predicted
+    fastest, and how much slower the predicted choice really is."""
+    shapes = sorted({r["id"].split("/")[2] for r in rows.values() if r["id"].startswith("split_k/")},
+                    key=lambda s: [int(x) for x in s.split("x")])
+    out = []
+    for sh in shapes:
+        g = {r["id"].split("/")[1]: r for r in rows.values() if r["id"].startswith("split_k/") and r["id"].endswith("/" + sh)}
+        best_m = min(g, key=lambda k: float(g[k]["measured_ms"]))
+        best_p = min(g, key=lambda k: float(g[k]["predicted_ms"]))
+        cost = float(g[best_p]["measured_ms"]) / float(g[best_m]["measured_ms"]) - 1
+        out.append((sh, best_m, best_p, cost))
+    return out
+
+
 def main(paths):
     rows = load(paths)
     print("| group | rows | mean abs error | median | largest | target | |")
@@ -122,6 +137,15 @@ def main(paths):
             print(f"| {text} | {'yes' if p else 'no'} | {'yes' if m else 'no'} |")
         hits = sum(1 for _, p, m in cl if p == m)
         print(f"\n{hits} of {len(cl)} claims come out the same way as the measurements.")
+    ch = choices(rows)
+    if ch:
+        print()
+        print("| M x N x K | fastest measured | fastest predicted | measured cost of the predicted choice |")
+        print("|---|---|---|---:|")
+        for sh, m, p, c in ch:
+            print(f"| {sh} | {m.replace('_', ' ')} | {p.replace('_', ' ')} | {100 * c:+.1f}% |")
+        same = sum(1 for _, m, p, _ in ch if m == p)
+        print(f"\nSame choice for {same} of {len(ch)} shapes; following the model costs {100 * median([c for *_, c in ch]):.1f}% at the median, {100 * max(c for *_, c in ch):.1f}% at worst.")
 
 
 if __name__ == "__main__":
