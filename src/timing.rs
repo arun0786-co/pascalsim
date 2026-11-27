@@ -128,6 +128,9 @@ struct Sm<'a> {
     warps: Vec<Option<WarpSlot>>,
     blocks: Vec<Option<BlockSlot<'a>>>,
     issue_free: Vec<f64>,
+    /// earliest time a warp of each partition can be ready; a lower bound,
+    /// so the partition's warps need no scan before then
+    part_next: Vec<f64>,
     sfu_free: Vec<f64>,
     last: Vec<Option<usize>>,
     smem_free: f64,
@@ -148,6 +151,10 @@ pub struct Stats {
     pub l2_misses: u64,
     pub shared_passes: u64,
     pub blocks_simulated: u64,
+    /// blocks not run, charged at the measured steady rate
+    pub blocks_skipped: u64,
+    /// the cycles charged for them
+    pub skipped_cycles: f64,
 }
 
 pub struct Launch<'k> {
@@ -156,7 +163,17 @@ pub struct Launch<'k> {
     pub block: Dim3,
     pub params: Params,
     pub regs_per_thread: u32,
+    /// skip the middle of long launches once their block rate is steady
+    pub sample: bool,
 }
+
+/// Sampling: once 3 consecutive windows of one wave (blocks that fit on the
+/// GPU at once) finish at block rates within this fraction of each other,
+/// the blocks after them, except the last full wave and the partial one,
+/// are skipped and charged at that rate. The last waves are simulated with
+/// their real block ids, so the tail where the GPU runs out of work is
+/// simulated, not extrapolated. Launches of 6 waves or fewer run in full.
+const STEADY: f64 = 0.01;
 
 /// Simulate one launch. `mem` carries L2 contents from earlier launches.
 pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemSys) -> Stats {
@@ -185,6 +202,7 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
             issue_free: vec![0.0; cfg.partitions],
             sfu_free: vec![0.0; cfg.partitions],
             last: vec![None; cfg.partitions],
+            part_next: vec![0.0; cfg.partitions],
             smem_free: 0.0,
             lsu_free: 0.0,
             resident: 0,
@@ -193,6 +211,9 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
     let mut next_block: u64 = 0;
     let mut age: u64 = 0;
     let mut done_blocks: u64 = 0;
+    let wave = cfg.sms as u64 * per_sm as u64;
+    let mut finished_at: Vec<f64> = Vec::new();
+    let mut skipped = false;
 
     // blocks go to SMs in turn, block 0 to SM 0, block 1 to SM 1, ...
     'fill: for _ in 0..per_sm {
@@ -210,7 +231,14 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
         let mut next_event = f64::INFINITY;
         let mut issued_any = false;
         for sm in sms.iter_mut() {
+            if sm.resident == 0 {
+                continue;
+            }
             for p in 0..cfg.partitions {
+                if sm.part_next[p] > now {
+                    next_event = next_event.min(sm.part_next[p]);
+                    continue;
+                }
                 if sm.issue_free[p] > now {
                     next_event = next_event.min(sm.issue_free[p]);
                     continue;
@@ -225,6 +253,7 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
                     }
                 }
                 if pick.is_none() {
+                    let mut soonest = f64::INFINITY;
                     let mut best_age = u64::MAX;
                     for (w, ws) in sm.warps.iter().enumerate() {
                         let Some(ws) = ws else { continue };
@@ -238,7 +267,11 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
                             }
                         } else {
                             next_event = next_event.min(ws.ready_at);
+                            soonest = soonest.min(ws.ready_at);
                         }
+                    }
+                    if pick.is_none() {
+                        sm.part_next[p] = soonest;
                     }
                 }
                 let Some(w) = pick else { continue };
@@ -282,6 +315,7 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
                 if !ws.warp.done() {
                     if let Some((npc, _)) = ws.warp.next_pc() {
                         ws.ready_at = regs_list[npc].iter().map(|&r| ws.reg_ready[r as usize]).fold(issue_end, f64::max);
+                        sm.part_next[p] = sm.part_next[p].min(ws.ready_at);
                     }
                 }
                 let blk = sm.blocks[block_slot].as_mut().unwrap();
@@ -301,6 +335,8 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
                                 x.warp.release_barrier();
                                 let (npc, _) = x.warp.next_pc().unwrap();
                                 x.ready_at = regs_list[npc].iter().map(|&r| x.reg_ready[r as usize]).fold(now + cfg.lat_bar, f64::max);
+                                let xp = x.partition;
+                                sm.part_next[xp] = sm.part_next[xp].min(x.ready_at);
                             }
                         }
                     }
@@ -313,6 +349,26 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
                     sm.resident -= 1;
                     done_blocks += 1;
                     st.blocks_simulated += 1;
+                    finished_at.push(now);
+                    if l.sample && !skipped && total_blocks > 6 * wave {
+                        let n = finished_at.len() as u64;
+                        // rates over the last 3 windows of one wave each, after 2 waves of warm-up
+                        if n >= 5 * wave && n % wave == 0 {
+                            let t = |i: u64| finished_at[(i - 1) as usize];
+                            let rates: Vec<f64> = (0..3).map(|j| wave as f64 / (t(n - j * wave) - t(n - (j + 1) * wave)).max(1e-9)).collect();
+                            let (lo, hi) = rates.iter().fold((f64::MAX, 0f64), |(a, b), &r| (a.min(r), b.max(r)));
+                            let tail = wave + total_blocks % wave;
+                            if hi / lo - 1.0 < STEADY && total_blocks - next_block > tail + wave {
+                                let skip = total_blocks - next_block - tail;
+                                let rate = wave as f64 * 3.0 / (t(n) - t(n - 3 * wave));
+                                st.blocks_skipped = skip;
+                                st.skipped_cycles = skip as f64 / rate;
+                                next_block += skip;
+                                done_blocks += skip;
+                                skipped = true;
+                            }
+                        }
+                    }
                     for x in sm.last.iter_mut() {
                         if x.is_some_and(|w| sm.warps[w].is_none()) {
                             *x = None;
@@ -326,10 +382,13 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
             }
         }
         now = if issued_any { now + 1.0 } else { next_event.max(now + 1.0).ceil() };
+        if std::env::var("PASCALSIM_TRACE").is_ok() && (now as u64) % 1_000_000 == 0 {
+            eprintln!("t={now} done={done_blocks}/{total_blocks} next={next_block}");
+        }
         assert!(now.is_finite(), "{}: no warp can make progress", k.name);
     }
     // the kernel ends when the last stores have reached L2
-    st.cycles = now.max(mem.drain);
+    st.cycles = now.max(mem.drain) + st.skipped_cycles;
     st.l2_sectors = mem.l2_sectors - l2s0;
     st.dram_sectors = mem.dram_sectors - dram0;
     st.l2_hits = mem.l2.hits - hits0;
@@ -352,6 +411,9 @@ fn start_block<'a>(cfg: &Config, sm: &mut Sm<'a>, l: &'a Launch, nwarps: usize, 
     }
     sm.blocks[slot] = Some(BlockSlot { ctx, warps: ids, live: nwarps });
     sm.resident += 1;
+    for t in sm.part_next.iter_mut() {
+        *t = t.min(now);
+    }
 }
 
 struct SmMem<'a> {

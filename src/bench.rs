@@ -52,6 +52,11 @@ pub fn regs_for(name: &str) -> u32 {
     }
 }
 
+/// PASCALSIM_FULL=1 turns sampling off (to measure its error).
+pub fn cfg_sample() -> bool {
+    std::env::var("PASCALSIM_FULL").is_err()
+}
+
 pub struct Result {
     pub ms: f64,
     pub stats: Vec<Stats>,
@@ -64,7 +69,7 @@ pub fn time_row(cfg: &Config, m: &Module, p: &mut Prepared) -> Result {
     for pass in 0..2 {
         for s in &p.steps {
             let k: &Kernel = m.kernel(&s.kernel);
-            let l = Launch { kernel: k, grid: s.grid, block: s.block, params: Params::pack(k, &s.args), regs_per_thread: regs_for(&k.name) };
+            let l = Launch { kernel: k, grid: s.grid, block: s.block, params: Params::pack(k, &s.args), regs_per_thread: regs_for(&k.name), sample: cfg_sample() };
             let st = simulate(cfg, &l, &mut p.global, &mut mem);
             if pass == 1 {
                 ms += cfg.launch_us / 1000.0 + cfg.cycles_to_ms(st.cycles);
