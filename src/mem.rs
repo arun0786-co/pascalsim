@@ -76,6 +76,18 @@ struct Line {
     used: u64, // for LRU
 }
 
+/// Which set a line goes to. GPUs hash the address bits so that strided
+/// accesses (rows of a matrix a power of two apart) spread over every slice
+/// and set; NVIDIA does not publish the hash, so this uses a strong mixing
+/// function, which spreads lines as evenly as a good hash would. Plain
+/// `line % sets` put the rows of a 4096-wide matrix into 11 of 1408 sets.
+fn set_hash(line: u64) -> u64 {
+    let mut x = line.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    x ^= x >> 29;
+    x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x ^ (x >> 32)
+}
+
 /// A sectored, set-associative, write-back L2 with LRU replacement.
 pub struct L2 {
     sets: usize,
@@ -99,7 +111,7 @@ impl L2 {
         self.clock += 1;
         let line = sector * SECTOR / LINE;
         let bit = 1u8 << (sector % (LINE / SECTOR));
-        let set = (line % self.sets as u64) as usize;
+        let set = (set_hash(line) % self.sets as u64) as usize;
         let ways = &mut self.lines[set * self.ways..(set + 1) * self.ways];
         if let Some(w) = ways.iter_mut().find(|w| w.valid != 0 && w.tag == line) {
             w.used = self.clock;
@@ -250,6 +262,20 @@ mod tests {
         assert_eq!(bank_passes(&acc(|l| 4 * ((l % 16) * 8) as u64, 4), u32::MAX), 4);
         // float4, consecutive: 4 passes of 8 lanes, no conflicts within each
         assert_eq!(bank_passes(&acc(|l| 16 * l as u64, 16), u32::MAX), 4);
+    }
+
+    #[test]
+    fn strided_rows_fit() {
+        // 4096 rows 16 KB apart, one line each: 512 KB, well under 2.75 MB
+        let mut c = L2::new(2816 * 1024, 16);
+        for r in 0..4096u64 {
+            c.access(r * 16384 / SECTOR, false);
+        }
+        let before = c.misses;
+        for r in 0..4096u64 {
+            c.access(r * 16384 / SECTOR, false);
+        }
+        assert!(c.misses - before < 41, "{} of 4096 missed again", c.misses - before);
     }
 
     #[test]
