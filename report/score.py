@@ -1,0 +1,128 @@
+"""Score predictions against the measured rows, with the targets and
+ordering claims fixed in docs/method.md before any result.
+
+usage: python report/score.py results/dev.csv [results/phase2.csv]
+"""
+
+import csv
+import sys
+from statistics import median
+
+
+def load(paths):
+    rows = {}
+    for p in paths:
+        for r in csv.DictReader(open(p)):
+            rows[r["id"]] = r
+    return rows
+
+
+def err(r):
+    return float(r["predicted_ms"]) / float(r["measured_ms"]) - 1
+
+
+GROUPS = [
+    # name, id prefixes, extra filter, target on mean |error| (or each, if "each")
+    ("streaming (vector add, elementwise, memcpy)", ("vector_add/", "elementwise/"), None, 0.10, "each"),
+    ("shuffle reduction", ("reduction/shuffle",), None, 0.10, "each"),
+    ("shared tree reduction", ("reduction/shared_tree",), None, 0.25, "each"),
+    ("naive matmul", ("matmul_naive/", "matmul_tiled/naive"), None, 0.25, "mean"),
+    ("softmax", ("softmax/",), None, 0.25, "mean"),
+    ("tiled and blocked matmul, 1024 and up", ("matmul_tiled/tiled", "matmul_blocked/"), lambda r: int(r["id"].rsplit("/", 1)[1]) >= 1024, 0.30, "mean"),
+    ("matmuls at 4096, second timing (resources table)", ("resources/",), None, None, "mean"),
+    ("cross entropy", ("cross_entropy/",), lambda r: r["role"] != "calibration", None, "mean"),
+    ("optimizers", ("optim/",), None, None, "mean"),
+    ("linear layer", ("linear/", "linear_auto/"), None, None, "mean"),
+    ("split K sweep", ("split_k/",), None, None, "mean"),
+    ("float4 matmul table", ("matmul_float4/",), None, None, "mean"),
+]
+
+
+def groups(rows):
+    out = []
+    for name, prefixes, keep, target, kind in GROUPS:
+        g = [r for r in rows.values() if r["id"].startswith(prefixes) and r["role"] != "calibration" and (keep is None or keep(r))]
+        if not g:
+            continue
+        e = [abs(err(r)) for r in g]
+        mean = sum(e) / len(e)
+        if target is None:
+            verdict = ""
+        elif kind == "each":
+            verdict = "hit" if max(e) <= target else "miss"
+        else:
+            verdict = "hit" if mean <= target else "miss"
+        out.append((name, len(g), mean, median(e), max(e), target, kind, verdict))
+    return out
+
+
+def ms(rows, rid):
+    r = rows.get(rid)
+    return float(r["predicted_ms"]) if r else None, float(r["measured_ms"]) if r else None
+
+
+def claims(rows):
+    """Each claim is checked on the predictions, and on the measurements too,
+    so a claim the README makes loosely is visible."""
+    sizes = [256, 512, 1024, 2048, 4096]
+    out = []
+
+    def add(text, pred, meas):
+        if pred is None:
+            return
+        out.append((text, pred, meas))
+
+    def both(f):
+        try:
+            return f(0), f(1)
+        except TypeError:
+            return None, None
+
+    def get(rid, i):
+        return ms(rows, rid)[i]
+
+    p, m = both(lambda i: all(get(f"matmul_naive/rows/{n}", i) > get(f"matmul_naive/cols/{n}", i) for n in sizes))
+    add("naive: rows slower than cols at every size", p, m)
+    p, m = both(lambda i: get("matmul_naive/rows/4096", i) / 4096**3 > get("matmul_naive/rows/2048", i) / 2048**3)
+    add("naive rows: lower GFLOPS at 4096 than at 2048", p, m)
+    p, m = both(lambda i: all(get(f"matmul_tiled/tiled_T=16/{n}", i) < get(f"matmul_tiled/tiled_T=32/{n}", i) for n in (256, 512)))
+    add("tiled: T=16 faster up to 512", p, m)
+    p, m = both(lambda i: all(get(f"matmul_tiled/tiled_T=32/{n}", i) < get(f"matmul_tiled/tiled_T=16/{n}", i) for n in (1024, 2048, 4096)))
+    add("tiled: T=32 faster from 1024", p, m)
+    p, m = both(lambda i: all(get(f"matmul_blocked/2d/{n}", i) > max(get(f"matmul_blocked/1d/{n}", i), get(f"matmul_blocked/tiled_T=32/{n}", i)) for n in (256, 512)))
+    add("blocked: 2d slowest at 512 and below", p, m)
+    p, m = both(lambda i: all(get(f"matmul_blocked/2d/{n}", i) < get(f"matmul_blocked/1d/{n}", i) for n in (2048, 4096)))
+    add("blocked: 2d faster than 1d from 2048", p, m)
+    p, m = both(lambda i: get("matmul_blocked/1d_68_registers/4096", i) > 1.5 * get("matmul_blocked/1d/4096", i))
+    add("1d: 68 registers over 1.5 times slower than 64", p, m)
+    p, m = both(lambda i: get("softmax/online/65536x256", i) > get("softmax/block/65536x256", i))
+    add("softmax: online slower than block at 256 columns", p, m)
+    p, m = both(lambda i: all(get(f"softmax/online/{s}", i) < get(f"softmax/block/{s}", i) for s in ("4096x4096", "256x65536")))
+    add("softmax: online faster than block on longer rows", p, m)
+    p, m = both(lambda i: 2.2 < get("reduction/shared_tree/n=16777223", i) / get("reduction/shuffle/n=16777223", i) < 3.2)
+    add("reduction: shuffle 2.2 to 3.2 times faster than the shared tree", p, m)
+    p, m = both(lambda i: get("softmax/backward/65536x256", i) < 1.05 * get("elementwise/memcpy_d2d/64MiB", i) * 2)
+    add("softmax backward at 256 columns near copy speed (16 vs 8 bytes per value)", p, m)
+    return out
+
+
+def main(paths):
+    rows = load(paths)
+    print("| group | rows | mean abs error | median | largest | target | |")
+    print("|---|---:|---:|---:|---:|---|---|")
+    for name, n, mean, med, mx, target, kind, verdict in groups(rows):
+        t = "" if target is None else f"{'each' if kind == 'each' else 'mean'} within {100 * target:.0f}%"
+        print(f"| {name} | {n} | {100 * mean:.1f}% | {100 * med:.1f}% | {100 * mx:.1f}% | {t} | {verdict} |")
+    cl = claims(rows)
+    if cl:
+        print()
+        print("| ordering claim | predicted | measured |")
+        print("|---|---|---|")
+        for text, p, m in cl:
+            print(f"| {text} | {'yes' if p else 'no'} | {'yes' if m else 'no'} |")
+        hits = sum(1 for _, p, m in cl if p == m)
+        print(f"\n{hits} of {len(cl)} claims come out the same way as the measurements.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
