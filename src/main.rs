@@ -22,8 +22,71 @@ fn csv_fields(line: &str) -> Vec<String> {
     out
 }
 
+/// Time one row with the given config.
+fn predict(cfg: &Config, m: &pascalsim::ptx::Module, id: &str) -> f64 {
+    let mut p = prepare(id).expect("no launch sequence");
+    time_row(cfg, m, &mut p).ms
+}
+
+/// Fit each of the 4 calibration constants to its row (docs/method.md), by
+/// bisection on a log scale, twice round since they interact a little.
+fn fit(m: &pascalsim::ptx::Module) {
+    let mut cfg = Config::default();
+    let rows = [
+        ("launch_us", "cross_entropy/thread_per_row/64x10", 0.0028),
+        ("dram_gbs", "elementwise/relu_forward/n=16777223", 0.371),
+        ("l2_gbs", "matmul_naive/cols/2048", 35.2191),
+        ("atom_cycles", "reduction/atomic/n=16777223", 27.4),
+    ];
+    for round in 0..2 {
+        for (name, id, want) in rows {
+            if name == "launch_us" {
+                // the time is linear in the launch gap: solve for it directly
+                let mut c = cfg.clone();
+                c.launch_us = 0.0;
+                let kernel = predict(&c, m, id);
+                cfg.launch_us = (want - kernel) * 1000.0;
+                println!("round {round} {name} = {:.4} (kernel alone {:.5} ms)", cfg.launch_us, kernel);
+                continue;
+            }
+            let get = |c: &Config| match name {
+                "dram_gbs" => c.dram_gbs,
+                "l2_gbs" => c.l2_gbs,
+                _ => c.atom_cycles,
+            };
+            let set = |c: &mut Config, v: f64| match name {
+                "dram_gbs" => c.dram_gbs = v,
+                "l2_gbs" => c.l2_gbs = v,
+                _ => c.atom_cycles = v,
+            };
+            // more bandwidth is faster; more cycles per atomic is slower
+            let faster_when_up = name != "atom_cycles";
+            let (mut lo, mut hi) = (get(&cfg) / 3.0, get(&cfg) * 3.0);
+            for _ in 0..14 {
+                let mid = (lo * hi).sqrt();
+                let mut c = cfg.clone();
+                set(&mut c, mid);
+                let t = predict(&c, m, id);
+                if (t > want) == faster_when_up { lo = mid } else { hi = mid }
+                if (t - want).abs() / want < 0.001 {
+                    lo = mid;
+                    hi = mid;
+                    break;
+                }
+            }
+            set(&mut cfg, (lo * hi).sqrt());
+            let t = predict(&cfg, m, id);
+            println!("round {round} {name} = {:.4} ({id}: {t:.5} ms, measured {want}, {:+.2}%)", get(&cfg), 100.0 * (t - want) / want);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(|a| a == "--fit").unwrap_or(false) {
+        fit(&parse(include_str!("../ptx/clang/kernels.ptx")));
+        return;
+    }
     let out = args.iter().position(|a| a == "--out").map(|i| args[i + 1].clone());
     let filters: Vec<&String> = args
         .iter()

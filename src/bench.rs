@@ -149,6 +149,18 @@ pub fn prepare(id: &str) -> Option<Prepared> {
                 vec![step(&format!("backward_kernelINS_{name}"), d1(nb), d1(T), vec![Arg::Ptr(input), Arg::Ptr(dy), Arg::Ptr(dx), Arg::I32(N as i32)])]
             }
         }
+        ("cross_entropy", "thread_per_row") if shape == "64x10" => {
+            // the README's MNIST batch: 64 rows of 10 logits, labels 0..9
+            let (rows, cols) = (64usize, 10usize);
+            let x = buf(&mut g, &r.vec(rows * cols, -10.0, 10.0));
+            let labels = g.alloc(4 * rows);
+            for i in 0..rows {
+                let o = labels as usize + 4 * i;
+                g.mem[o..o + 4].copy_from_slice(&((i % cols) as i32).to_le_bytes());
+            }
+            let (row_loss, stats) = (g.alloc(4 * rows), g.alloc(8 * rows));
+            vec![step("ce_forward_thread", d1(1), d1(T), vec![Arg::Ptr(x), Arg::Ptr(labels), Arg::Ptr(row_loss), Arg::Ptr(stats), Arg::I32(rows as i32), Arg::I32(cols as i32)])]
+        }
         ("reduction", "atomic") => {
             let (x, out) = (buf(&mut g, &r.vec(N, 0.0, 1.0)), g.alloc(4));
             vec![step("sum_atomic", d1(nb), d1(T), vec![Arg::Ptr(x), Arg::Ptr(out), Arg::I32(N as i32)])]
