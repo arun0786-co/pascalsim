@@ -1,0 +1,51 @@
+# Method
+
+pascalsim runs the PTX of real CUDA kernels on a model of a GTX 1080 Ti and predicts how long each launch takes. The predictions are compared with times measured on a real 1080 Ti in [macrograd-cuda](https://github.com/arun0786-co/macrograd-cuda). This file fixes the rules of that comparison before any result exists.
+
+## Ground truth
+
+`truth/rows.csv` holds 255 measured numbers parsed from a frozen copy of the macrograd-cuda README (`truth/extract.py`, checked by sha256). Each row keeps its README line, so every number can be traced. Times were measured with CUDA 12.4 (12.9 for register blocking), `nvcc -O3 -arch=native`, as the mean of 100 back-to-back launches after a warmup.
+
+Roles:
+
+- calibration (4 rows): each fits exactly one constant, and is shown but not scored.
+  - DRAM bandwidth: relu forward, 2^24 + 7 floats (0.371 ms).
+  - L2 bandwidth: naive matmul, columns across the warp, 2048 (487.8 GFLOPS).
+  - launch overhead: cross entropy forward, batch 64 (2.8 us).
+  - same-address atomic rate: atomic reduction (27.4 ms).
+- phase1 (69 rows): vector add, elementwise, reductions, softmax, naive, tiled and register-blocked matmul, the second timing of each matmul at 4096. Scored once, after the model is frozen under a git tag.
+- phase2 (142 rows): cross entropy, optimizers, linear layer, float4 matmul, split K. Scored only after a second freeze, with no changes in between.
+- not_simulated (40 rows): cuBLAS and CUB, which are closed or too large to compile here.
+
+`truth/occupancy.csv` holds the blocks per SM of 6 matmul kernels. The simulator's occupancy must match them exactly.
+
+## Kernels
+
+`cuda/vendor.py` copies the device code of each kernel out of macrograd-cuda byte for byte and records a sha256 per snippet. `cuda/kernels.cu` instantiates the templates with the arguments the host code launches with. The PTX comes from clang's NVPTX backend with NVIDIA's libdevice for math functions. nvcc was used for the measurements, and clang's PTX differs from nvcc's machine code; that difference is a known source of error and is measured where possible.
+
+## Scoring
+
+- Per row: signed error (predicted - measured) / measured.
+- Per kernel group: mean and largest absolute error.
+- Per table: rank correlation between predicted and measured times.
+- Ordering claims from the README, each a hit or a miss: rows slower than cols at every size; T = 16 faster up to 512 and T = 32 from 1024; 2d slowest at 512 or below and faster than 1d from 2048; 1d with 68 registers slower than with 64; online softmax slower than block at 256 columns and faster at 4096 and 65536; shuffle reduction about 2.7 times faster than the shared tree.
+
+Targets, set before any result:
+
+| group | target |
+|---|---|
+| streaming kernels (vector add, elementwise, memcpy) | within 10% each |
+| shuffle reduction | within 10% |
+| shared-memory tree reduction | within 25% |
+| naive matmul, softmax | mean error 25% or less |
+| tiled and register-blocked matmul, 1024 and up | mean error 30% or less |
+| ordering claims | at least 80% hit |
+| occupancy | exact |
+
+Every miss stays in the results with a diagnosis, and every configuration tried goes into `docs/experiments.md` with its numbers.
+
+## Known limits
+
+- The clock the GPU really ran at is unknown. GPU Boost can run a 1080 Ti well above its 1582 MHz rated boost clock. Results are given at 1582 MHz with a band.
+- The streaming rows are all within 2% of each other, so holding out several of them is close to holding out one number.
+- Small working sets stay in the 2.75 MB L2 between the 100 timed launches, so each launch is simulated after one warm-up launch.
