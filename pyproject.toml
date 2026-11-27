@@ -1,0 +1,13 @@
+[project]
+name = "pascalsim-harness"
+version = "0.1.0"
+description = "Build PTX, run pascalsim and compare with measured GTX 1080 Ti times"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
