@@ -171,6 +171,8 @@ pub struct Kernel {
     pub nregs: usize,
     pub reg_names: Vec<String>,
     pub insts: Vec<Inst>,
+    /// reconvergence pc of each branch (see cfg.rs)
+    pub reconv: Vec<usize>,
     pub maxntid: Option<u32>,
     pub minnctapersm: Option<u32>,
 }
@@ -432,7 +434,7 @@ fn entry(p: &mut P, module_shared: &[(usize, String, usize)]) -> Kernel {
     }
     let mut shared_bytes = 0;
     let mut local_bytes = 0;
-    let mut add_shared = |syms: &mut HashMap<String, (Space, usize)>, align: usize, n: &str, size: usize, sb: &mut usize| {
+    let add_shared = |syms: &mut HashMap<String, (Space, usize)>, align: usize, n: &str, size: usize, sb: &mut usize| {
         *sb = align_up(*sb, align);
         syms.insert(n.to_string(), (Space::Shared, *sb));
         *sb += size;
@@ -536,10 +538,11 @@ fn entry(p: &mut P, module_shared: &[(usize, String, usize)]) -> Kernel {
             add_shared(&mut syms, *a, n, *sz, &mut shared_bytes);
         }
     }
-    let insts = raw
+    let insts: Vec<Inst> = raw
         .into_iter()
         .map(|(g, opc, ops)| decode(g, &opc, ops, &regs, &syms, &labels))
         .collect();
+    let reconv = crate::cfg::reconvergence(&insts);
     Kernel {
         name,
         param_bytes: off,
@@ -549,6 +552,7 @@ fn entry(p: &mut P, module_shared: &[(usize, String, usize)]) -> Kernel {
         nregs: reg_names.len(),
         reg_names,
         insts,
+        reconv,
         maxntid,
         minnctapersm,
     }
