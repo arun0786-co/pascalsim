@@ -13,8 +13,8 @@ Roles:
   - L2 bandwidth: naive matmul, columns across the warp, 2048 (487.8 GFLOPS).
   - launch overhead: cross entropy forward, batch 64 (2.8 us).
   - same-address atomic rate: atomic reduction (27.4 ms).
-- phase1 (69 rows): vector add, elementwise, reductions, softmax, naive, tiled and register-blocked matmul, the second timing of each matmul at 4096. Scored once, after the model is frozen under a git tag.
-- phase2 (142 rows): cross entropy, optimizers, linear layer, float4 matmul, split K. Scored only after a second freeze, with no changes in between.
+- phase1 (69 rows): vector add, elementwise, reductions, softmax, naive, tiled and register-blocked matmul, the second timing of each matmul at 4096. These were planned as a held-out set, but they were run while the model was being built (the first runs found missing mechanisms, such as launches not waiting for their atomics to finish). So they are a development set: the model was changed after seeing them, and their errors are not an unbiased test. Every change made after seeing them is listed in `docs/experiments.md`.
+- phase2 (142 rows): cross entropy, optimizers, linear layer, float4 matmul, split K. These are the test set. They are run once, after the model is frozen under a git tag, with no changes in between, and reported as they come out.
 - not_simulated (40 rows): cuBLAS and CUB, which are closed or too large to compile here.
 
 `truth/occupancy.csv` holds the blocks per SM of 6 matmul kernels. The simulator's occupancy must match them exactly.
