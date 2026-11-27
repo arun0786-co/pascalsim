@@ -352,7 +352,10 @@ pub fn simulate<'k>(cfg: &Config, l: &Launch<'k>, g: &mut Global, mem: &mut MemS
                     sm.resident -= 1;
                     done_blocks += 1;
                     st.blocks_simulated += 1;
-                    finished_at.push(now);
+                    // the time the block's work is really done: its stores and
+                    // atomics may still be queued (an atomic-bound launch finishes
+                    // blocks fast and pays at the end), so rates use the drain too
+                    finished_at.push(now.max(mem.drain));
                     if l.sample && !skipped && total_blocks > 6 * wave {
                         let n = finished_at.len() as u64;
                         // rates over the last 3 windows of one wave each, after 2 waves of warm-up
