@@ -28,7 +28,7 @@ __device__ static inline float tanhf(float x) { return __nv_tanhf(x); }
 __device__ static inline float logf(float x) { return __nv_logf(x); }
 __device__ static inline float fmaxf(float a, float b) { return __nv_fmaxf(a, b); }
 
-__device__ static inline void __syncthreads() { __nvvm_barrier_sync(0); }
+// __syncthreads is a clang builtin (bar.sync 0)
 
 __device__ static inline float __shfl_down_sync(unsigned mask, float v, int delta) {
     return __nvvm_shfl_sync_down_f32(mask, v, delta, 0x1f);
