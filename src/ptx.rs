@@ -36,8 +36,10 @@ impl Ty {
     fn parse(s: &str) -> Option<Ty> {
         Some(match s {
             "pred" => Ty::Pred,
-            "b8" | "u8" | "s8" => Ty::B8,
-            "b16" | "u16" | "s16" => Ty::B16,
+            // signed narrow types would need sign extension on load; none of
+            // these kernels use them, so they are rejected rather than half done
+            "b8" | "u8" => Ty::B8,
+            "b16" | "u16" => Ty::B16,
             "b32" => Ty::B32,
             "b64" => Ty::B64,
             "u32" => Ty::U32,
@@ -246,7 +248,14 @@ fn parse_num(s: &str) -> u64 {
     } else if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
         u64::from_str_radix(h.trim_end_matches('U'), 16).expect("hex literal")
     } else {
-        s.trim_end_matches('U').parse::<u64>().unwrap_or_else(|_| panic!("number {s}"))
+        let t = s.trim_end_matches('U');
+        if let Some(b) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
+            u64::from_str_radix(b, 2).expect("binary literal")
+        } else if t.len() > 1 && t.starts_with('0') {
+            u64::from_str_radix(&t[1..], 8).expect("octal literal") // PTX: a leading 0 means octal
+        } else {
+            t.parse::<u64>().unwrap_or_else(|_| panic!("number {s}"))
+        }
     }
 }
 
@@ -743,7 +752,7 @@ mod tests {
         let t32 = m.kernel("matmul_tiledILi32");
         assert_eq!(t32.shared_bytes, 2 * 32 * 32 * 4);
         let d2 = m.kernel("matmul_2dILi128");
-        assert_eq!(d2.local_bytes, 256);
+        assert_eq!(d2.local_bytes, 0); // unrolled, so acc[8][8] stays in registers
         assert_eq!(d2.shared_bytes, 2 * 128 * 8 * 4);
     }
 
