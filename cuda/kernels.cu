@@ -41,6 +41,24 @@ template __global__ void matmul_1d_free<64, 64, 8, 8>(const float *, const float
 template __global__ void matmul_2d<128, 128, 8, 8, 8>(const float *, const float *, float *, int, int, int);
 }
 
+namespace cross_entropy_k {
+#include "src/cross_entropy.cu"
+}
+namespace optim_k {
+#include "src/optim.cu"
+}
+namespace linear_k {
+#include "src/linear_matmul.cu"
+#include "src/linear_colsum.cu"
+// x @ W, dy @ W^T, x^T @ dy, with both tile sizes
+template __global__ void matmul_2d<Big, false, false>(const float *, const float *, float *, const float *, bool, int, int, int, int);
+template __global__ void matmul_2d<Big, false, true>(const float *, const float *, float *, const float *, bool, int, int, int, int);
+template __global__ void matmul_2d<Big, true, false>(const float *, const float *, float *, const float *, bool, int, int, int, int);
+template __global__ void matmul_2d<Small, false, false>(const float *, const float *, float *, const float *, bool, int, int, int, int);
+template __global__ void matmul_2d<Small, false, true>(const float *, const float *, float *, const float *, bool, int, int, int, int);
+template __global__ void matmul_2d<Small, true, false>(const float *, const float *, float *, const float *, bool, int, int, int, int);
+}
+
 // a plain copy, standing in for cudaMemcpy device to device
 __global__ void copy_kernel(const float *x, float *y, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;

@@ -56,6 +56,38 @@
     231
    ],
    "sha256": "9695f2cd7b60bfb86d42c1d58c2002407d6967a745504e1c27b91ccae4ca1ace"
+  },
+  "cross_entropy": {
+   "file": "kernels/cross_entropy.cu",
+   "lines": [
+    41,
+    182
+   ],
+   "sha256": "728486172a33846978c6b575adfd7035876dcefb69800303f68a409229f9fa4a"
+  },
+  "optim": {
+   "file": "kernels/optim.cu",
+   "lines": [
+    37,
+    72
+   ],
+   "sha256": "a56d902a69c4368290ab5558640ca7e58e4bb80367d41819d9141e0acd5ad5cc"
+  },
+  "linear_matmul": {
+   "file": "kernels/linear.cu",
+   "lines": [
+    52,
+    166
+   ],
+   "sha256": "9ff35dfa3969f2364661e90a389537063e40fcc08fb44d8a3cdb51f1457dcb5f"
+  },
+  "linear_colsum": {
+   "file": "kernels/linear.cu",
+   "lines": [
+    245,
+    268
+   ],
+   "sha256": "594bb792f402d4b0ee6df26a4413ee2d2f96b8c44468e988afaf7b167db2eac3"
   }
  }
 }

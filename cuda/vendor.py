@@ -9,6 +9,10 @@ names the template arguments the host code launches with.
 The 1d matmul is copied a second time with __launch_bounds__ removed: the
 README times it that way too (68 registers, 1447 GFLOPS at 4096).
 
+Snippets are read from COMMIT, the commit of the README snapshot in truth/,
+so the code and the measured times belong together even after the source
+repo moves on.
+
 usage: python cuda/vendor.py /path/to/macrograd-cuda [--check]
 """
 
@@ -21,6 +25,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "src")
 LOCK = os.path.join(HERE, "vendor.lock")
+COMMIT = "762c972705f45c31b5ffab35f4f264216ef88d6a"
 
 SNIPPETS = [
     # name, file, first line (starts with), stop before (starts with)
@@ -31,6 +36,10 @@ SNIPPETS = [
     ("matmul_naive", "kernels/matmul_naive.cu", "const int TILE = 32;", "// ---- launches ----"),
     ("matmul_tiled", "kernels/matmul_tiled.cu", "const int NAIVE = 32;", "// ---- launches ----"),
     ("matmul_blocked", "kernels/matmul_blocked.cu", "// the 32 x 32 tiled version", "// ---- launches ----"),
+    ("cross_entropy", "kernels/cross_entropy.cu", "const int THREADS = 256;", "// ---- launches ----"),
+    ("optim", "kernels/optim.cu", "const int THREADS = 256;", "int blocks_for("),
+    ("linear_matmul", "kernels/linear.cu", "// the tile sizes: a block makes", "// scratch space for the parts"),
+    ("linear_colsum", "kernels/linear.cu", "// db[o] += sum over r", "void launch_column_sum("),
 ]
 
 
@@ -41,13 +50,14 @@ def cut(lines, start, stop):
 
 
 def main(src, check=False):
-    commit = subprocess.run(["git", "-C", src, "rev-parse", "HEAD"], capture_output=True,
-                            text=True, check=True).stdout.strip()
+    commit = COMMIT
     old = json.load(open(LOCK)) if os.path.exists(LOCK) else {}
     lock = {"source_commit": commit, "snippets": {}}
     os.makedirs(OUT, exist_ok=True)
     for name, path, start, stop in SNIPPETS:
-        lines = open(os.path.join(src, path)).readlines()
+        text_all = subprocess.run(["git", "-C", src, "show", f"{commit}:{path}"], capture_output=True,
+                                  text=True, check=True).stdout
+        lines = text_all.splitlines(keepends=True)
         first, last, text = cut(lines, start, stop)
         sha = hashlib.sha256(text.encode()).hexdigest()
         lock["snippets"][name] = {"file": path, "lines": [first, last], "sha256": sha}
