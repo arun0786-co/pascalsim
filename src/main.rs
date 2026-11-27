@@ -1,6 +1,10 @@
 //! pascalsim: predict the time of the measured README rows.
 //!
-//! usage: pascalsim [id-substring ...] [--out results/pred.csv]
+//! usage: pascalsim [id-substring ...] [--out results/pred.csv] [--phase2]
+//!        pascalsim --fit
+//!
+//! Without --phase2 it runs the calibration and development rows; with it,
+//! only the held-out test rows (run once, at the frozen tag).
 
 use pascalsim::bench::{prepare, time_row};
 use pascalsim::config::Config;
@@ -104,7 +108,8 @@ fn main() {
         let cols = csv_fields(line);
         let (id, role) = (cols[0].as_str(), cols[7].as_str());
         let measured: f64 = cols[5].parse().unwrap();
-        if role == "not_simulated" || role == "phase2" {
+        let want_phase2 = args.iter().any(|a| a == "--phase2");
+        if role == "not_simulated" || (role == "phase2") != want_phase2 {
             continue;
         }
         if !filters.is_empty() && !filters.iter().any(|f| id.contains(f.as_str())) {
@@ -121,8 +126,8 @@ fn main() {
         println!("{id:45} {measured:>10.4} {:>10.4} {:>+7.1}% {wall:>7.1}", r.ms, 100.0 * err);
         let s = &r.stats[0];
         lines.push(format!(
-            "{id},{role},{measured},{:.6},{:.4},{},{},{},{},{:.1}",
-            r.ms, err, s.blocks_per_sm, s.warp_insts, s.l2_sectors, s.dram_sectors, wall
+            "{id},{role},{measured},{:.6},{:.4},{},{},{},{},{},{},{:.0},{},{:.1}",
+            r.ms, err, s.blocks_per_sm, s.warp_insts, s.machine_insts, s.l2_sectors, s.dram_sectors, s.shared_passes, s.cycles, s.blocks_skipped, wall
         ));
         std::io::stdout().flush().ok();
     }
@@ -131,7 +136,7 @@ fn main() {
     }
     if let Some(path) = out {
         let mut f = std::fs::File::create(&path).unwrap();
-        writeln!(f, "id,role,measured_ms,predicted_ms,error,blocks_per_sm,warp_insts,l2_sectors,dram_sectors,wall_s").unwrap();
+        writeln!(f, "id,role,measured_ms,predicted_ms,error,blocks_per_sm,warp_insts,machine_insts,l2_sectors,dram_sectors,shared_passes,cycles,blocks_skipped,wall_s").unwrap();
         for l in lines {
             writeln!(f, "{l}").unwrap();
         }
