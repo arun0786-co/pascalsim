@@ -1,0 +1,237 @@
+//! The measured rows of truth/rows.csv as launch sequences, replaying what
+//! macrograd-cuda's host code does for each (same grid, block and sizes).
+//!
+//! The README times are the mean of 100 back-to-back launches after a
+//! warmup. Here each row's launch sequence runs once to warm L2, then again
+//! for timing. A row's time is the sum over its launches of the kernel's
+//! cycles plus the fixed launch gap (Config::launch_us).
+
+use crate::config::Config;
+use crate::func::{Arg, Dim3, Global, Params};
+use crate::mem::MemSys;
+use crate::ptx::{Kernel, Module};
+use crate::timing::{simulate, Launch, Stats};
+
+pub struct Row {
+    pub id: String,
+    pub run: Box<dyn Fn(&Module) -> Vec<Step>>,
+}
+
+/// One launch of a row's sequence, with its buffers already set up in
+/// `global` by the row (shared by all steps of the row).
+pub struct Step {
+    pub kernel: String,
+    pub grid: Dim3,
+    pub block: Dim3,
+    pub args: Vec<Arg>,
+}
+
+pub struct Prepared {
+    pub global: Global,
+    pub steps: Vec<Step>,
+}
+
+/// Registers per thread. The matmuls use the counts ptxas gave for the
+/// measured build (README resources table); the others are small kernels
+/// whose occupancy is limited by threads, not registers.
+pub fn regs_for(name: &str) -> u32 {
+    if name.contains("matmul_rows") || name.contains("matmul_cols") || name.contains("matmul_naiveEPKf") {
+        32
+    } else if name.contains("ILi16") {
+        27
+    } else if name.contains("matmul_tiled") {
+        28
+    } else if name.contains("matmul_1d_free") {
+        68
+    } else if name.contains("matmul_1d") {
+        64
+    } else if name.contains("matmul_2d") {
+        120
+    } else {
+        32
+    }
+}
+
+pub struct Result {
+    pub ms: f64,
+    pub stats: Vec<Stats>,
+}
+
+pub fn time_row(cfg: &Config, m: &Module, p: &mut Prepared) -> Result {
+    let mut mem = MemSys::new(cfg);
+    let mut ms = 0.0;
+    let mut stats = Vec::new();
+    for pass in 0..2 {
+        for s in &p.steps {
+            let k: &Kernel = m.kernel(&s.kernel);
+            let l = Launch { kernel: k, grid: s.grid, block: s.block, params: Params::pack(k, &s.args), regs_per_thread: regs_for(&k.name) };
+            let st = simulate(cfg, &l, &mut p.global, &mut mem);
+            if pass == 1 {
+                ms += cfg.launch_us / 1000.0 + cfg.cycles_to_ms(st.cycles);
+                stats.push(st);
+            }
+        }
+    }
+    Result { ms, stats }
+}
+
+/// xorshift, so the inputs are the same on every run
+pub struct Rng(pub u64);
+impl Rng {
+    pub fn f(&mut self, lo: f32, hi: f32) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        lo + (hi - lo) * ((self.0 >> 40) as f32 / (1u64 << 24) as f32)
+    }
+    pub fn vec(&mut self, n: usize, lo: f32, hi: f32) -> Vec<f32> {
+        (0..n).map(|_| self.f(lo, hi)).collect()
+    }
+}
+
+fn buf(g: &mut Global, v: &[f32]) -> u64 {
+    let a = g.alloc(4 * v.len());
+    g.write_f32(a, v);
+    a
+}
+
+pub const N: usize = (1 << 24) + 7;
+const T: u32 = 256;
+
+fn d1(x: u32) -> Dim3 {
+    Dim3::new(x, 1, 1)
+}
+
+fn step(kernel: &str, grid: Dim3, block: Dim3, args: Vec<Arg>) -> Step {
+    Step { kernel: kernel.to_string(), grid, block, args }
+}
+
+/// Set up the buffers and launches for one row id of truth/rows.csv.
+/// Returns None for rows that are not simulated yet.
+pub fn prepare(id: &str) -> Option<Prepared> {
+    let mut g = Global::new();
+    let mut r = Rng(12345);
+    let parts: Vec<&str> = id.split('/').collect();
+    let (table, kernel, shape) = (parts[0], parts[1], parts[2]);
+    let nb = (N as u32).div_ceil(T);
+    let steps = match (table, kernel) {
+        ("vector_add", _) => {
+            let (a, b, c) = (buf(&mut g, &r.vec(N, -1.0, 1.0)), buf(&mut g, &r.vec(N, -1.0, 1.0)), g.alloc(4 * N));
+            vec![step("vector_add", d1(nb), d1(T), vec![Arg::Ptr(a), Arg::Ptr(b), Arg::Ptr(c), Arg::I32(N as i32)])]
+        }
+        ("elementwise", "memcpy_d2d") => {
+            let n = 1 << 24;
+            let (x, y) = (buf(&mut g, &r.vec(n, -1.0, 1.0)), g.alloc(4 * n));
+            vec![step("copy_kernel", d1((n as u32).div_ceil(T)), d1(T), vec![Arg::Ptr(x), Arg::Ptr(y), Arg::I32(n as i32)])]
+        }
+        ("elementwise", k) => {
+            let (op, dir) = k.split_once('_').unwrap();
+            let name = match op {
+                "relu" => "4Relu",
+                "tanh" => "4Tanh",
+                "sigmoid" => "7Sigmoid",
+                "gelu" => "4Gelu",
+                _ => return None,
+            };
+            let x = buf(&mut g, &r.vec(N, -6.0, 6.0));
+            let y = buf(&mut g, &r.vec(N, -1.0, 1.0));
+            if dir == "forward" {
+                vec![step(&format!("forward_kernelINS_{name}"), d1(nb), d1(T), vec![Arg::Ptr(x), Arg::Ptr(y), Arg::I32(N as i32)])]
+            } else {
+                let dy = buf(&mut g, &r.vec(N, -1.0, 1.0));
+                let dx = buf(&mut g, &r.vec(N, -1.0, 1.0));
+                let input = if op == "tanh" || op == "sigmoid" { y } else { x };
+                vec![step(&format!("backward_kernelINS_{name}"), d1(nb), d1(T), vec![Arg::Ptr(input), Arg::Ptr(dy), Arg::Ptr(dx), Arg::I32(N as i32)])]
+            }
+        }
+        ("reduction", "atomic") => {
+            let (x, out) = (buf(&mut g, &r.vec(N, 0.0, 1.0)), g.alloc(4));
+            vec![step("sum_atomic", d1(nb), d1(T), vec![Arg::Ptr(x), Arg::Ptr(out), Arg::I32(N as i32)])]
+        }
+        ("reduction", "shared_tree") => {
+            // 65537 blocks, then 257, 2 and 1, into two scratch buffers in turn
+            let x = buf(&mut g, &r.vec(N, 0.0, 1.0));
+            let bufs = [g.alloc(4 * 65537), g.alloc(4 * 65537)];
+            let out = g.alloc(4);
+            let mut steps = Vec::new();
+            let (mut src, mut n, mut pass) = (x, N, 0);
+            loop {
+                let blocks = n.div_ceil(T as usize);
+                let dst = if blocks == 1 { out } else { bufs[pass % 2] };
+                steps.push(step("sum_shared", d1(blocks as u32), d1(T), vec![Arg::Ptr(src), Arg::Ptr(dst), Arg::I32(n as i32)]));
+                if blocks == 1 {
+                    break;
+                }
+                src = dst;
+                n = blocks;
+                pass += 1;
+            }
+            steps
+        }
+        ("reduction", "shuffle") => {
+            let (x, part, out) = (buf(&mut g, &r.vec(N, 0.0, 1.0)), g.alloc(4 * 224), g.alloc(4));
+            vec![
+                step("sum_shuffle", d1(224), d1(T), vec![Arg::Ptr(x), Arg::Ptr(part), Arg::I32(N as i32)]),
+                step("sum_shuffle", d1(1), d1(1024), vec![Arg::Ptr(part), Arg::Ptr(out), Arg::I32(224)]),
+            ]
+        }
+        ("softmax", k) => {
+            let (rows, cols) = shape.split_once('x').map(|(a, b)| (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap()))?;
+            let mut x = r.vec(rows * cols, -10.0, 10.0);
+            for row in 0..rows {
+                let v = &mut x[row * cols..(row + 1) * cols];
+                match row % 8 {
+                    1 => v.iter_mut().for_each(|a| *a += 1000.0),
+                    2 => v.iter_mut().for_each(|a| *a -= 1000.0),
+                    3 => v.iter_mut().step_by(3).for_each(|a| *a = f32::NEG_INFINITY),
+                    _ => {}
+                }
+            }
+            let xd = buf(&mut g, &x);
+            let y = g.alloc(4 * rows * cols);
+            match k {
+                "naive" => vec![step("softmax_naive", d1((rows as u32).div_ceil(T)), d1(T), vec![Arg::Ptr(xd), Arg::Ptr(y), Arg::I32(rows as i32), Arg::I32(cols as i32)])],
+                "block" => vec![step("softmax_block", d1(rows as u32), d1(T), vec![Arg::Ptr(xd), Arg::Ptr(y), Arg::I32(cols as i32)])],
+                "online" => vec![step("softmax_online", d1(rows as u32), d1(T), vec![Arg::Ptr(xd), Arg::Ptr(y), Arg::I32(cols as i32)])],
+                "backward" => {
+                    let yv: Vec<f32> = (0..rows * cols).map(|i| 1.0 / cols as f32 + 0.0 * i as f32).collect();
+                    let yd = buf(&mut g, &yv);
+                    let dy = buf(&mut g, &r.vec(rows * cols, -1.0, 1.0));
+                    let dx = buf(&mut g, &r.vec(rows * cols, -1.0, 1.0));
+                    vec![step("softmax_backward", d1(rows as u32), d1(T), vec![Arg::Ptr(yd), Arg::Ptr(dy), Arg::Ptr(dx), Arg::I32(cols as i32)])]
+                }
+                _ => return None,
+            }
+        }
+        ("matmul_naive" | "matmul_tiled" | "matmul_blocked" | "resources", k) => {
+            let n: usize = shape.parse().ok()?;
+            let name = match (table, k) {
+                ("matmul_naive", "rows") | ("resources", "naive_rows") => "matmul_rows",
+                ("matmul_naive", "cols") | ("resources", "naive_cols") => "matmul_cols",
+                ("matmul_tiled", "naive") => "matmul_tiled_k12matmul_naive",
+                ("matmul_tiled", "tiled_T=16") | ("resources", "tiled_16") => "matmul_tiledILi16",
+                ("matmul_tiled", "tiled_T=32") | ("resources", "tiled_32") => "matmul_tiledILi32",
+                ("matmul_blocked", "tiled_T=32") => "blocked_k12matmul_tiled",
+                ("matmul_blocked", "1d") | ("resources", "1d") => "matmul_1dILi64",
+                ("matmul_blocked", "1d_68_registers") => "matmul_1d_freeILi64",
+                ("matmul_blocked", "2d") | ("resources", "2d") => "matmul_2dILi128",
+                _ => return None,
+            };
+            let a = buf(&mut g, &r.vec(n * n, -1.0, 1.0));
+            let b = buf(&mut g, &r.vec(n * n, -1.0, 1.0));
+            let c = g.alloc(4 * n * n);
+            let nu = n as u32;
+            let (grid, block) = match name {
+                "matmul_rows" | "matmul_cols" | "matmul_tiled_k12matmul_naive" | "blocked_k12matmul_tiled" | "matmul_tiledILi32" => (Dim3::new(nu.div_ceil(32), nu.div_ceil(32), 1), Dim3::new(32, 32, 1)),
+                "matmul_tiledILi16" => (Dim3::new(nu.div_ceil(16), nu.div_ceil(16), 1), Dim3::new(16, 16, 1)),
+                "matmul_1dILi64" | "matmul_1d_freeILi64" => (Dim3::new(nu.div_ceil(64), nu.div_ceil(64), 1), d1(512)),
+                "matmul_2dILi128" => (Dim3::new(nu.div_ceil(128), nu.div_ceil(128), 1), d1(256)),
+                _ => unreachable!(),
+            };
+            let args = vec![Arg::Ptr(a), Arg::Ptr(b), Arg::Ptr(c), Arg::I32(n as i32), Arg::I32(n as i32), Arg::I32(n as i32)];
+            vec![step(name, grid, block, args)]
+        }
+        _ => return None,
+    };
+    Some(Prepared { global: g, steps })
+}
