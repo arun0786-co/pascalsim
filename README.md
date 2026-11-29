@@ -13,7 +13,7 @@ The model was built and tuned while looking at 69 of the measured rows (the deve
 | | rows | median error | within 10% | within 25% |
 |---|---:|---:|---:|---:|
 | development set | 69 | 7.3% | 41 | 54 |
-| held-out set | 142 | 18.2% | 44 | 85 |
+| held-out set | 142 | 18.0% | 44 | 85 |
 
 Held-out rows by group (`results/phase2_score.md`):
 
@@ -28,7 +28,7 @@ Held-out rows by group (`results/phase2_score.md`):
 What it gets right and wrong:
 
 - Kernels limited by memory bandwidth are close: vector add, the eight elementwise kernels and the copy are within 4%, the warp shuffle reduction within 2.3%, the cross entropy backward within 7% at all 7 shapes.
-- Large compute-bound matmuls are predicted 25% to 60% too slow (the 2d register-blocked kernel at 4096: 57 ms against 38). The model has them limited by shared memory reads. The two likely reasons are a GPU clock above the rated 1582 MHz (GPU Boost) and ptxas merging shared memory reads into 128-bit loads, which this model does not do. Telling them apart needs the real machine code (see below).
+- Large compute-bound matmuls are predicted 25% to 60% too slow (the 2d register-blocked kernel at 4096: 57 ms against 38). The model has them limited by shared memory reads. The machine code later showed why: ptxas merges those reads into 128-bit loads, which this version did not do (see below).
 - Kernels that read memory one thread per row (naive softmax, cross entropy with a thread per row) can be far too fast, up to 82%: their scattered 4-byte loads each fetch a separate sector from DRAM, which a real GDDR5X memory serves much less efficiently than the model's single bandwidth figure assumes.
 - Asked to choose the fastest split K layout for each of 12 shapes, it picks the measured fastest for 6; its pick is 2.8% slower than the best at the median and 53% at worst.
 
@@ -56,12 +56,21 @@ The four fitted constants (`results/fit.txt`):
 
 ## Limits
 
-- Not measured on this GPU: the clock during the runs, most latencies, and how many machine instructions each PTX instruction becomes. `docs/unverified.md` lists every such number and where it comes from.
-- The times were measured with nvcc's code; this runs clang's PTX. Register counts come from the README for six kernels and from an estimate for the rest.
+- Not measured on this GPU: the clock during the runs, most latencies, and how many machine instructions each PTX instruction becomes (checked statically against SASS, not timed). `docs/unverified.md` lists every such number and where it comes from.
+- The times were measured with nvcc's code; this runs clang's PTX. Register counts come from the README for six kernels and from ptxas for the rest (an estimate at freeze-1).
 - No DRAM bank or row-buffer model, no L1 for global loads (Pascal's default), no instruction cache, no dual issue.
 - cuBLAS and CUB rows (40) are not simulated.
 
-Running ptxas on the PTX would give real register counts and SASS, which would settle the clock and load merging questions above. ptxas is a Linux program and was not run for these results.
+## After the held-out run (freeze-2)
+
+These changes were made after the held-out rows had been seen, so the numbers below are not a held-out result. CUDA 12.4 ptxas was run on the PTX in a Linux container. Its SASS shows shared loads merged into 128-bit loads (tiled T = 32: 8 LDS.128 and 32 LDS.32 per tile), and its register counts replace the estimate. The model now merges shared loads by a rule that matches ptxas's counts for 19 of 21 kernels, and it uses ptxas's register counts (tag `freeze-2`, `docs/experiments.md` entry 11).
+
+| same rows | median error | within 10% | within 25% |
+|---|---:|---:|---:|
+| development, 69 rows | 6.9% (was 7.3%) | 41 (41) | 59 (54) |
+| held-out, 142 rows | 14.8% (was 18.0%) | 42 (44) | 102 (85) |
+
+The 2d matmul at 4096 went from +50% to +11%, the 4096 linear layers from +48% to +9%, and the split K picks match the measured best for 9 of 12 shapes (was 6). Many small and medium matmuls went the other way, from within 10% to 13% to 35% too fast, so their earlier accuracy was partly two errors cancelling.
 
 ## Run
 
