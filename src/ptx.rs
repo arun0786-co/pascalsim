@@ -564,6 +564,9 @@ fn entry(p: &mut P, module_shared: &[(usize, String, usize)]) -> Kernel {
         .collect();
     // reorder within basic blocks as ptxas would (schedule.rs);
     // PASCALSIM_NO_SCHED=1 keeps clang's order, to measure the difference
+    if std::env::var("PASCALSIM_NO_MERGE").is_err() {
+        insts = crate::schedule::merge_shared_loads(insts);
+    }
     if std::env::var("PASCALSIM_NO_SCHED").is_err() {
         crate::schedule::schedule(&mut insts);
     }
