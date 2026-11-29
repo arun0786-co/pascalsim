@@ -1,0 +1,169 @@
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_Z11copy_kernelPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _Z11copy_kernelPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 6 registers, 340 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k10column_sumEPKfPfii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k10column_sumEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 19 registers, 1024 bytes smem, 344 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9add_partsEPKfiPfS1_bii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9add_partsEPKfiPfS1_bii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, 364 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9matmul_2dINS_4TileILi64ELi64ELi4ELi4EEELb1ELb0EEEvPKfS4_PfS4_biiii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9matmul_2dINS_4TileILi64ELi64ELi4ELi4EEELb1ELb0EEEvPKfS4_PfS4_biiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, 4096 bytes smem, 372 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9matmul_2dINS_4TileILi64ELi64ELi4ELi4EEELb0ELb1EEEvPKfS4_PfS4_biiii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9matmul_2dINS_4TileILi64ELi64ELi4ELi4EEELb0ELb1EEEvPKfS4_PfS4_biiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, 4096 bytes smem, 372 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9matmul_2dINS_4TileILi64ELi64ELi4ELi4EEELb0ELb0EEEvPKfS4_PfS4_biiii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9matmul_2dINS_4TileILi64ELi64ELi4ELi4EEELb0ELb0EEEvPKfS4_PfS4_biiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 72 registers, 4096 bytes smem, 372 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9matmul_2dINS_4TileILi128ELi128ELi8ELi8EEELb1ELb0EEEvPKfS4_PfS4_biiii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9matmul_2dINS_4TileILi128ELi128ELi8ELi8EEELb1ELb0EEEvPKfS4_PfS4_biiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 104 registers, 8192 bytes smem, 372 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9matmul_2dINS_4TileILi128ELi128ELi8ELi8EEELb0ELb1EEEvPKfS4_PfS4_biiii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9matmul_2dINS_4TileILi128ELi128ELi8ELi8EEELb0ELb1EEEvPKfS4_PfS4_biiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 104 registers, 8192 bytes smem, 372 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN8linear_k9matmul_2dINS_4TileILi128ELi128ELi8ELi8EEELb0ELb0EEEvPKfS4_PfS4_biiii' for 'sm_61'
+ptxas info    : Function properties for _ZN8linear_k9matmul_2dINS_4TileILi128ELi128ELi8ELi8EEELb0ELb0EEEvPKfS4_PfS4_biiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 105 registers, 8192 bytes smem, 372 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN7optim_k10adamw_stepEPfPKfS0_S0_NS_10AdamConstsEm' for 'sm_61'
+ptxas info    : Function properties for _ZN7optim_k10adamw_stepEPfPKfS0_S0_NS_10AdamConstsEm
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 22 registers, 400 bytes cmem[0], 16 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN7optim_k8sgd_stepEPfPKfS0_fffm' for 'sm_61'
+ptxas info    : Function properties for _ZN7optim_k8sgd_stepEPfPKfS0_fffm
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, 368 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN15cross_entropy_k11ce_backwardEPKfPKiPK6float2S1_Pfii' for 'sm_61'
+ptxas info    : Function properties for _ZN15cross_entropy_k11ce_backwardEPKfPKiPK6float2S1_Pfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 19 registers, 368 bytes cmem[0], 24 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN15cross_entropy_k9mean_rowsEPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN15cross_entropy_k9mean_rowsEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, 4096 bytes smem, 340 bytes cmem[0], 12 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN15cross_entropy_k16ce_forward_blockEPKfPKiPfP6float2i' for 'sm_61'
+ptxas info    : Function properties for _ZN15cross_entropy_k16ce_forward_blockEPKfPKiPfP6float2i
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, 256 bytes smem, 356 bytes cmem[0], 68 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN15cross_entropy_k15ce_forward_warpEPKfPKiPfP6float2ii' for 'sm_61'
+ptxas info    : Function properties for _ZN15cross_entropy_k15ce_forward_warpEPKfPKiPfP6float2ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, 360 bytes cmem[0], 68 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN15cross_entropy_k17ce_forward_threadEPKfPKiPfP6float2ii' for 'sm_61'
+ptxas info    : Function properties for _ZN15cross_entropy_k17ce_forward_threadEPKfPKiPfP6float2ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 25 registers, 360 bytes cmem[0], 68 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN16matmul_blocked_k13matmul_2d_vecEPKfS1_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN16matmul_blocked_k13matmul_2d_vecEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 104 registers, 8192 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN16matmul_blocked_k12matmul_tiledEPKfS1_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN16matmul_blocked_k12matmul_tiledEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 31 registers, 8192 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN16matmul_blocked_k9matmul_2dILi128ELi128ELi8ELi8ELi8EEEvPKfS2_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN16matmul_blocked_k9matmul_2dILi128ELi128ELi8ELi8ELi8EEEvPKfS2_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 103 registers, 8192 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN16matmul_blocked_k14matmul_1d_freeILi64ELi64ELi8ELi8EEEvPKfS2_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN16matmul_blocked_k14matmul_1d_freeILi64ELi64ELi8ELi8EEEvPKfS2_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 66 registers, 4096 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN16matmul_blocked_k9matmul_1dILi64ELi64ELi8ELi8EEEvPKfS2_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN16matmul_blocked_k9matmul_1dILi64ELi64ELi8ELi8EEEvPKfS2_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, 4096 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN14matmul_tiled_k12matmul_naiveEPKfS1_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN14matmul_tiled_k12matmul_naiveEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN14matmul_tiled_k12matmul_tiledILi32EEEvPKfS2_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN14matmul_tiled_k12matmul_tiledILi32EEEvPKfS2_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 31 registers, 8192 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN14matmul_tiled_k12matmul_tiledILi16EEEvPKfS2_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN14matmul_tiled_k12matmul_tiledILi16EEEvPKfS2_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 2048 bytes smem, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN14matmul_naive_k11matmul_colsEPKfS1_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN14matmul_naive_k11matmul_colsEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN14matmul_naive_k11matmul_rowsEPKfS1_Pfiii' for 'sm_61'
+ptxas info    : Function properties for _ZN14matmul_naive_k11matmul_rowsEPKfS1_Pfiii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, 356 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN9softmax_k16softmax_backwardEPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _ZN9softmax_k16softmax_backwardEPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 13 registers, 128 bytes smem, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN9softmax_k14softmax_onlineEPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN9softmax_k14softmax_onlineEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 19 registers, 256 bytes smem, 340 bytes cmem[0], 24 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN9softmax_k13softmax_blockEPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN9softmax_k13softmax_blockEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 19 registers, 256 bytes smem, 340 bytes cmem[0], 24 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN9softmax_k13softmax_naiveEPKfPfii' for 'sm_61'
+ptxas info    : Function properties for _ZN9softmax_k13softmax_naiveEPKfPfii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 30 registers, 344 bytes cmem[0], 24 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN11reduction_k11sum_shuffleEPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN11reduction_k11sum_shuffleEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, 128 bytes smem, 340 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN11reduction_k10sum_sharedEPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN11reduction_k10sum_sharedEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, 1024 bytes smem, 340 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN11reduction_k10sum_atomicEPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN11reduction_k10sum_atomicEPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 6 registers, 340 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN13elementwise_k15backward_kernelINS_4GeluEEEvPKfS3_Pfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k15backward_kernelINS_4GeluEEEvPKfS3_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, 348 bytes cmem[0], 28 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN13elementwise_k15backward_kernelINS_7SigmoidEEEvPKfS3_Pfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k15backward_kernelINS_7SigmoidEEEvPKfS3_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 11 registers, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN13elementwise_k15backward_kernelINS_4TanhEEEvPKfS3_Pfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k15backward_kernelINS_4TanhEEEvPKfS3_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 11 registers, 348 bytes cmem[0], 4 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN13elementwise_k15backward_kernelINS_4ReluEEEvPKfS3_Pfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k15backward_kernelINS_4ReluEEEvPKfS3_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 11 registers, 348 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN13elementwise_k14forward_kernelINS_4GeluEEEvPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k14forward_kernelINS_4GeluEEEvPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 9 registers, 340 bytes cmem[0], 28 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN13elementwise_k14forward_kernelINS_7SigmoidEEEvPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k14forward_kernelINS_7SigmoidEEEvPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, 340 bytes cmem[0], 28 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN13elementwise_k14forward_kernelINS_4TanhEEEvPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k14forward_kernelINS_4TanhEEEvPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, 340 bytes cmem[0], 28 bytes cmem[2]
+ptxas info    : Compiling entry function '_ZN13elementwise_k14forward_kernelINS_4ReluEEEvPKfPfi' for 'sm_61'
+ptxas info    : Function properties for _ZN13elementwise_k14forward_kernelINS_4ReluEEEvPKfPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 7 registers, 340 bytes cmem[0]
+ptxas info    : Compiling entry function '_ZN12vector_add_k10vector_addEPKfS1_Pfi' for 'sm_61'
+ptxas info    : Function properties for _ZN12vector_add_k10vector_addEPKfS1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, 348 bytes cmem[0]
