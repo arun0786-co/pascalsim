@@ -23,11 +23,11 @@ The model runs at 1582 MHz, the rated boost clock. GPU Boost 3.0 runs a 1080 Ti 
 
 ## Machine instructions per PTX instruction
 
-`src/timing.rs` (`cost`) says how many machine instructions each PTX instruction becomes: 3 XMADs for a 32-bit integer multiply, 2 instructions for 64-bit adds and shifts, about 9 for `div.rn.f32`, 8 for `sqrt.rn.f32`, 20 for 32-bit integer division, 70 for 64-bit, nothing for parameter loads and register moves. These follow how ptxas usually lowers code for sm_61, but they were not checked against the SASS of these kernels: ptxas could not be run here (it is a Linux program and running it in a container was not allowed in this session).
+`src/timing.rs` (`cost`) says how many machine instructions each PTX instruction becomes: 3 XMADs for a 32-bit integer multiply, 2 instructions for 64-bit adds and shifts, about 9 for `div.rn.f32`, 8 for `sqrt.rn.f32`, 20 for 32-bit integer division, 70 for 64-bit, nothing for parameter loads and register moves. Against the SASS ptxas made from this PTX (`ptx/clang/sass/kernels.sass`, `examples/static_cost.rs`), the static count per kernel is within about 20% for most kernels and within 2% to 5% for the large matmuls. It is lower for kernels with IEEE division, square root or 64-bit integer division, whose slow-path subroutines are in the SASS but rarely run; a static count cannot say how often they run.
 
 ## Register counts
 
-Six kernels use the counts ptxas gave for the measured build (README resources table). The rest use an estimate from a liveness analysis of the PTX, mapped onto ptxas's counts with a straight line fitted to those six (within 8% on them). Kernels under 32 registers are limited by threads, not registers, so the estimate only matters for the linear layer's matmuls. The 64 x 64 tile kernel is estimated at 77 to 81 registers, which gives 2 or 3 blocks per SM; with a 4 x 4 tile per thread, ptxas may well use fewer.
+Six kernels use the counts ptxas gave for the measured nvcc build (README resources table). The others use the counts CUDA 12.4 ptxas gives for this PTX (`ptx/clang/registers.csv`). For the six with both, the two agree within 4 registers except the 2d matmul (nvcc 120, this PTX 103), which gives 2 blocks per SM either way.
 
 ## Memory system
 
@@ -38,4 +38,4 @@ Six kernels use the counts ptxas gave for the measured build (README resources t
 
 ## Code differences from the measured build
 
-The README's times come from nvcc. This simulator runs clang's PTX (LLVM 23), with NVIDIA's libdevice for math, PTX 8.4, a higher unroll threshold so the blocked matmuls unroll as they do with nvcc, a correctly rounded `sqrtf` as with nvcc's defaults, and a list scheduler standing in for ptxas's reordering. Unrolling, scheduling and instruction choice still differ from nvcc and ptxas in ways that were not measured.
+The README's times come from nvcc. This simulator runs clang's PTX (LLVM 23), with NVIDIA's libdevice for math, PTX 8.4, a higher unroll threshold so the blocked matmuls unroll as they do with nvcc, a correctly rounded `sqrtf` as with nvcc's defaults, and a list scheduler standing in for ptxas's reordering. Shared loads are merged into 64- and 128-bit loads by a rule that reproduces the counts in ptxas's SASS for 19 of the 21 kernels with shared loads (the 1d matmul has one 128-bit load fewer than ptxas). Scheduling is a list scheduler, not ptxas's, and the model still times PTX instructions with a cost table rather than the SASS itself.
