@@ -77,6 +77,12 @@ fn cost(i: &Inst) -> (u32, Unit) {
     }
 }
 
+/// Machine instructions the model charges for the whole kernel body, counting
+/// each PTX instruction once (a static count, not a dynamic one).
+pub fn static_cost(k: &Kernel) -> u32 {
+    k.insts.iter().map(|i| cost(i).0).sum()
+}
+
 fn regs_of(o: &Operand, out: &mut Vec<u32>) {
     match o {
         Operand::Reg(r) => out.push(*r),
