@@ -87,3 +87,29 @@ Occupancy needs registers per thread. ptxas could not be run (see docs/unverifie
 - The shared tree reduction is 30% too fast for a reason not found yet.
 
 The model was frozen here, as `freeze-1`, before the phase 2 rows were run.
+
+## 11. ptxas registers and shared load merging (freeze-2, after the held-out run)
+
+Made after the held-out rows had been seen, so these numbers are not a held-out result. The held-out result is the one in experiment 10's run (`results/phase2.*`, tag `freeze-1`).
+
+CUDA 12.4 ptxas was run on the committed PTX, in a Linux container, to get register counts (`ptx/clang/registers.csv`) and SASS (`ptx/clang/sass/`). Two changes followed, tagged `freeze-2`:
+
+- Register counts come from ptxas for every kernel the README's resources table does not cover. The estimate had been high for the Small tile linear kernels (77 to 81 against 64 to 72), which cost them a block per SM.
+- Shared loads are merged into 128- and then 64-bit loads, by a rule that gives ptxas's count of LDS.128 and LDS.64 for 19 of the 21 kernels with shared loads. In the SASS, tiled T = 32 has 8 LDS.128 and 32 LDS.32 per tile and the 2d kernel 2 LDS.128 and 8 LDS.32, so ptxas does merge the uniform reads. This answers the question left open in experiment 10.
+
+The four fitted constants were refitted and did not change.
+
+| | rows | median error | within 10% | within 25% |
+|---|---:|---:|---:|---:|
+| development, freeze-1 | 69 | 7.3% | 41 | 54 |
+| development, freeze-2 | 69 | 6.9% | 41 | 59 |
+| held-out rows, freeze-1 | 142 | 18.0% | 44 | 85 |
+| same rows, freeze-2 | 142 | 14.8% | 42 | 102 |
+
+- 2d matmul at 4096: +49.8% to +11.4%. The 4096 linear layers: +48% to +9% forward, +49% to +12% backward.
+- Split K: mean error 28.2% to 18.8%, largest 94% to 43%. The predicted fastest layout is the measured fastest for 9 of 12 shapes (was 6); following it costs 0.0% at the median and 9.5% at worst (was 2.8% and 53%).
+- Linear layer group: mean 22.1% to 16.6%. Float4 table: 20.2% to 18.2%. Cross entropy and optimizers are unchanged.
+- Rows within 10% went from 44 to 42. Large shapes moved from too slow to within 10%, and many small and medium ones (64x128x784, 1024x128x784, 128x128x8192, the 64-row linear layers) moved from within 10% to 13% to 35% too fast. Those rows had been close partly because two errors cancelled: the missing load merging made them slower, and something not yet found makes them faster.
+- On the development set the ordering claims stay at 7 of 11, and the shared tree reduction still misses by 30.5%.
+
+Most of the large matmul gap was load merging, not the clock. Tiled T = 32 at 4096 is still +24%, which leaves room for a clock above 1582 MHz but does not show it.
