@@ -72,6 +72,8 @@ These changes were made after the held-out rows had been seen, so the numbers be
 
 The 2d matmul at 4096 went from +50% to +11%, the 4096 linear layers from +48% to +9%, and the split K picks match the measured best for 9 of 12 shapes (was 6). Many small and medium matmuls went the other way, from within 10% to 13% to 35% too fast, so their earlier accuracy was partly two errors cancelling.
 
+Most of that last gap is in the measurements. The README times the 64 x 784 -> 128 layer forward three times, at 0.255, 0.321 and 0.332 ms, and cuBLAS slows down between the same tables by about as much. The model is within 3% of the first time and 21% under the last. Under about 1 ms, the README's repeated times differ by up to 30% (`docs/experiments.md` entry 12).
+
 ## Run
 
 ```
