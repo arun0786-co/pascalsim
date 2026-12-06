@@ -52,6 +52,9 @@ pub struct Config {
     /// after it is served (unverified)
     pub lat_l2_tag: f64,
     pub lat_dram: f64,
+    /// sectors fetched from DRAM on a read miss, aligned (1 = only the
+    /// missing 32-byte sector; 2 = the 64-byte GDDR5X access; unverified)
+    pub dram_fill: u64,
     /// fitted: sustained DRAM bandwidth (relu forward)
     pub dram_gbs: f64,
     /// fitted: L2 bandwidth for sector requests (naive matmul cols, 2048)
@@ -87,6 +90,7 @@ impl Default for Config {
             lat_l2: 230.0,
             lat_l2_tag: 100.0,
             lat_dram: 350.0,
+            dram_fill: 1,
             dram_gbs: 365.448,   // fitted (results/fit.txt)
             l2_gbs: 1221.5715,   // fitted
             atom_cycles: 2.5833, // fitted

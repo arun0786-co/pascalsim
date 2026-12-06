@@ -106,17 +106,24 @@ impl L2 {
     }
 
     /// Look up one sector. Returns (hit, dirty sectors written back to DRAM
-    /// by an eviction).
-    pub fn access(&mut self, sector: u64, write: bool) -> (bool, u32) {
+    /// by an eviction, sectors read from DRAM). A read miss fills the
+    /// aligned group of `fill` sectors around it (those not already held).
+    pub fn access(&mut self, sector: u64, write: bool, fill: u64) -> (bool, u32, u32) {
         self.clock += 1;
         let line = sector * SECTOR / LINE;
         let bit = 1u8 << (sector % (LINE / SECTOR));
+        let group = {
+            let f = fill.clamp(1, LINE / SECTOR);
+            let first = (sector % (LINE / SECTOR)) / f * f;
+            (((1u16 << f) - 1) << first) as u8
+        };
         let set = (set_hash(line) % self.sets as u64) as usize;
         let ways = &mut self.lines[set * self.ways..(set + 1) * self.ways];
         if let Some(w) = ways.iter_mut().find(|w| w.valid != 0 && w.tag == line) {
             w.used = self.clock;
             let hit = w.valid & bit != 0;
-            w.valid |= bit;
+            let fetched = if hit || write { 0 } else { (group & !w.valid).count_ones() };
+            w.valid |= if write { bit } else if hit { 0 } else { group };
             if write {
                 w.dirty |= bit;
             }
@@ -125,16 +132,17 @@ impl L2 {
             } else {
                 self.misses += 1;
             }
-            return (hit || write, 0);
+            return (hit || write, 0, fetched);
         }
         // miss on the whole line: replace the least recently used way
         let victim = ways.iter_mut().min_by_key(|w| if w.valid == 0 { 0 } else { w.used }).unwrap();
         let wb = victim.dirty.count_ones();
         self.writebacks += wb as u64;
-        *victim = Line { tag: line, valid: bit, dirty: if write { bit } else { 0 }, used: self.clock };
+        let valid = if write { bit } else { group };
+        *victim = Line { tag: line, valid, dirty: if write { bit } else { 0 }, used: self.clock };
         self.misses += !write as u64;
         // a full-sector write needs no read from DRAM
-        (write, wb)
+        (write, wb, if write { 0 } else { valid.count_ones() })
     }
 }
 
@@ -192,7 +200,7 @@ impl MemSys {
         let start = t.max(self.l2_free);
         self.l2_free = start + self.l2_cycles_per_sector;
         self.l2_sectors += 1;
-        let (hit, wb) = self.l2.access(sector, write);
+        let (hit, wb, fetched) = self.l2.access(sector, write, self.cfg.dram_fill);
         if wb > 0 {
             // write-backs use DRAM bandwidth but nobody waits for them
             self.dram(start, wb);
@@ -203,7 +211,7 @@ impl MemSys {
         if hit {
             start + self.cfg.lat_l2
         } else {
-            let done = self.dram(start + self.cfg.lat_l2_tag, 1);
+            let done = self.dram(start + self.cfg.lat_l2_tag, fetched);
             done + self.cfg.lat_dram
         }
     }
@@ -269,11 +277,11 @@ mod tests {
         // 4096 rows 16 KB apart, one line each: 512 KB, well under 2.75 MB
         let mut c = L2::new(2816 * 1024, 16);
         for r in 0..4096u64 {
-            c.access(r * 16384 / SECTOR, false);
+            c.access(r * 16384 / SECTOR, false, 1);
         }
         let before = c.misses;
         for r in 0..4096u64 {
-            c.access(r * 16384 / SECTOR, false);
+            c.access(r * 16384 / SECTOR, false, 1);
         }
         assert!(c.misses - before < 41, "{} of 4096 missed again", c.misses - before);
     }
@@ -281,9 +289,19 @@ mod tests {
     #[test]
     fn l2_hits_after_fill() {
         let mut c = L2::new(1 << 20, 16);
-        assert!(!c.access(10, false).0);
-        assert!(c.access(10, false).0);
-        assert!(!c.access(11, false).0); // other sector of the same line
-        assert!(c.access(12, true).0); // a write never waits for DRAM
+        assert!(!c.access(10, false, 1).0);
+        assert!(c.access(10, false, 1).0);
+        assert!(!c.access(11, false, 1).0); // other sector of the same line
+        assert!(c.access(12, true, 1).0); // a write never waits for DRAM
+    }
+
+    #[test]
+    fn fill_of_two_sectors() {
+        let mut c = L2::new(1 << 20, 16);
+        assert_eq!(c.access(10, false, 2), (false, 0, 2)); // fetches sectors 10 and 11
+        assert!(c.access(11, false, 2).0);
+        assert_eq!(c.access(9, false, 2), (false, 0, 2)); // 8 and 9, another line
+        assert_eq!(c.access(13, false, 2), (false, 0, 2)); // 12 and 13, same line as 8..11
+        assert_eq!(c.access(13, false, 1).0, true);
     }
 }
