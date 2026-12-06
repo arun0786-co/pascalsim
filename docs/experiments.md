@@ -113,3 +113,23 @@ The four fitted constants were refitted and did not change.
 - On the development set the ordering claims stay at 7 of 11, and the shared tree reduction still misses by 30.5%.
 
 Most of the large matmul gap was load merging, not the clock. Tiled T = 32 at 4096 is still +24%, which leaves room for a clock above 1582 MHz but does not show it.
+
+## 12. Why small matmuls are too fast at freeze-2 (no model change)
+
+After freeze-2, many small and medium matmul rows were 13% to 35% too fast (experiment 11). Two causes were tried with `examples/sens.rs`, which reruns chosen rows with one setting changed:
+
+- A longer L2 hit latency. With one or two blocks per SM, each 8-float step along K waits for 4 (64 x 64 tiles) or 8 (128 x 128) global loads in turn, since the kernel loads a tile, waits at a barrier and only then computes. The gap per step was about 140 cycles per load for both tile sizes. Adding 140 cycles to the L2 latency brings the 64 x 128 x 784 split K rows to within 12%. The 1024 x 128 x 784 rows stay 19% to 27% too fast.
+- DRAM reads of 64 bytes, as GDDR5X's 16n prefetch on a 32-bit channel would give (from secondary sources; Micron's note could not be fetched). A read miss then fills two sectors of L2. This made almost every row faster, not slower (`dram_fill` in `src/config.rs`, left at 1).
+
+Full output: `results/sens_small_matmuls.txt`.
+
+The longer L2 latency also moves the blocked forward at 64 x 784 -> 128 from +2.9% to +26%, while it moves the fixed forward on the same shape, the same kernel on the same launch, from -21% to -4%. The README times this launch three times: 0.255 ms (linear layer table, line 226), 0.321 ms (split K table, line 304) and 0.332 ms (layer table after split K, line 324). The README says that the first run of the linear layer table "was 10% to 28% slower at the three smaller sizes for both versions, cuBLAS included", and the table holds the second. The later tables match that slower run:
+
+| shape | blocked forward, later / first | blocked backward | cuBLAS forward | cuBLAS backward | model against first (forward, backward) | model against later |
+|---|---:|---:|---:|---:|---:|---:|
+| 64 x 784 -> 128 | 1.30 | 1.29 | 1.29 | 1.21 | +2.9%, -1.1% | -20.9%, -23.6% |
+| 1024 x 784 -> 128 | 1.22 | 1.19 | 1.12 | 1.10 | -9.7%, +1.1% | -26.3%, -14.9% |
+| 1024 x 1024 -> 1024 | 1.06 | 1.04 | 1.00 | 1.00 | -13.4%, -6.9% | -18.1%, -10.4% |
+| 4096 x 4096 -> 4096 | 1.03 | 1.02 | 1.00 | 0.99 | +11.8%, +14.4% | +9.0%, +12.2% |
+
+cuBLAS did not change between the tables and slowed down by about as much as the blocked kernel, so the difference is in how the GPU ran (most likely its clock in short runs), not in the code. For launches under about 1 ms the README's own repeated times differ by up to 30%, which is more than the model's error against the first table. The model was left as it is: an L2 latency that fits the later tables would make the first table 25% too slow, which only moves the error from one set of measurements to the other.

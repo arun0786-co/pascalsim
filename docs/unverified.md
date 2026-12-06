@@ -33,6 +33,7 @@ Six kernels use the counts ptxas gave for the measured nvcc build (README resour
 
 - L2: 2816 KB, 16 ways, 128-byte lines, 32-byte sectors, LRU, write-back. The size is from reviews (secondary sources); ways and sectors follow Accel-Sim's TITAN X config. The set index is a mixing hash, since NVIDIA's hash is not published.
 - L2 and DRAM are bandwidth servers with one fitted rate each. Bank and channel conflicts, DRAM row-buffer misses and GDDR5X burst size are not modelled. This is why the naive softmax on 65536 x 256, whose 4-byte loads each pull a separate 32-byte sector from DRAM, is predicted 3.7 times too fast.
+- DRAM is read one 32-byte sector at a time. GDDR5X moves 64 bytes per access (secondary sources), and whether GP102 fills both sectors of L2 on a miss is not known; `dram_fill = 2` tries it and made rows faster (`docs/experiments.md` entry 12).
 - Global loads skip L1, as the Pascal tuning guide says for default builds; none of these kernels uses `__ldg` or `__restrict__`.
 - Atomics: each lane's add is a separate operation at L2, done one at a time per address. Whether Pascal merges same-address float atomics within a warp is not known; the fitted rate (27.4 ms for 16.7 million adds) suggests it does not.
 
