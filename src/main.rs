@@ -1,10 +1,11 @@
 //! pascalsim: predict the time of the measured README rows.
 //!
-//! usage: pascalsim [id-substring ...] [--out results/pred.csv] [--phase2]
+//! usage: pascalsim [id-substring ...] [--out results/pred.csv] [--phase2 | --phase3]
 //!        pascalsim --fit
 //!
 //! Without --phase2 it runs the calibration and development rows; with it,
-//! only the held-out test rows (run once, at the frozen tag).
+//! only the held-out test rows (run once, at the frozen tag); --phase3 runs
+//! truth/rows3.csv, the kernels added to macrograd-cuda later.
 
 use pascalsim::bench::{prepare, time_row};
 use pascalsim::config::Config;
@@ -98,9 +99,13 @@ fn main() {
         .filter(|(i, a)| !a.starts_with("--") && (*i == 0 || args[i - 1] != "--out"))
         .map(|(_, a)| a)
         .collect();
-    let m = parse(include_str!("../ptx/clang/kernels.ptx"));
+    let phase3 = args.iter().any(|a| a == "--phase3");
+    let mut m = parse(include_str!("../ptx/clang/kernels.ptx"));
+    if phase3 {
+        m.kernels.extend(parse(include_str!("../ptx/clang/kernels3.ptx")).kernels);
+    }
     let cfg = Config::default();
-    let rows = std::fs::read_to_string("truth/rows.csv").expect("run from the repo root");
+    let rows = std::fs::read_to_string(if phase3 { "truth/rows3.csv" } else { "truth/rows.csv" }).expect("run from the repo root");
     let mut lines = Vec::new();
     let mut missing: Vec<String> = Vec::new();
     println!("{:45} {:>10} {:>10} {:>8} {:>7}", "row", "measured", "predicted", "error", "wall s");
@@ -109,7 +114,7 @@ fn main() {
         let (id, role) = (cols[0].as_str(), cols[7].as_str());
         let measured: f64 = cols[5].parse().unwrap();
         let want_phase2 = args.iter().any(|a| a == "--phase2");
-        if role == "not_simulated" || (role == "phase2") != want_phase2 {
+        if role == "not_simulated" || (!phase3 && (role == "phase2") != want_phase2) {
             continue;
         }
         if !filters.is_empty() && !filters.iter().any(|f| id.contains(f.as_str())) {

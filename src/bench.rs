@@ -118,6 +118,12 @@ fn buf(g: &mut Global, v: &[f32]) -> u64 {
 pub const N: usize = (1 << 24) + 7;
 const T: u32 = 256;
 
+/// "R x C" shapes as written in the ids: "4096x4096"
+fn dims2(shape: &str) -> Option<(usize, usize)> {
+    let (a, b) = shape.split_once('x')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
+}
+
 fn d1(x: u32) -> Dim3 {
     Dim3::new(x, 1, 1)
 }
@@ -205,6 +211,7 @@ pub fn prepare(id: &str) -> Option<Prepared> {
                 "tanh" => "4Tanh",
                 "sigmoid" => "7Sigmoid",
                 "gelu" => "4Gelu",
+                "silu" => "4Silu",
                 _ => return None,
             };
             let x = buf(&mut g, &r.vec(N, -6.0, 6.0));
@@ -316,6 +323,113 @@ pub fn prepare(id: &str) -> Option<Prepared> {
             let mut steps = Vec::new();
             run_tiles(&mut steps, &mut g, big, false, false, a, b, c, 0, false, mm, nn, kk, splits);
             steps
+        }
+        ("transpose", k) => {
+            // transpose.cu: 32 x 32 tiles, blocks of 32 x 8
+            let (rr, cc) = dims2(shape)?;
+            let (x, y) = (buf(&mut g, &r.vec(rr * cc, -1.0, 1.0)), g.alloc(4 * rr * cc));
+            let name = match k {
+                "naive" => "transpose_naive",
+                "tiled" => "transpose_tiledILi0",
+                "padded" => "transpose_tiledILi1",
+                _ => return None,
+            };
+            let grid = Dim3::new((cc as u32).div_ceil(32), (rr as u32).div_ceil(32), 1);
+            vec![step(name, grid, Dim3::new(32, 8, 1), vec![Arg::Ptr(x), Arg::Ptr(y), Arg::I32(rr as i32), Arg::I32(cc as i32)])]
+        }
+        ("layer_norm" | "rms_norm", k) => {
+            // layer_norm.cu and rms_norm.cu: a warp per row up to 1024 columns,
+            // else a block of 256; the parameter gradients in parts of rows
+            // (8 blocks per SM's worth, at least 64 rows each), then added
+            let (rr, cc) = dims2(shape)?;
+            let ln = table == "layer_norm";
+            let x = buf(&mut g, &r.vec(rr * cc, -2.0, 2.0));
+            let gamma = buf(&mut g, &r.vec(cc, 0.5, 1.5));
+            let beta = buf(&mut g, &r.vec(cc, -1.0, 1.0));
+            let dy = buf(&mut g, &r.vec(rr * cc, -1.0, 1.0));
+            let dx = buf(&mut g, &r.vec(rr * cc, -1.0, 1.0));
+            let y = g.alloc(4 * rr * cc);
+            let mean = buf(&mut g, &r.vec(rr, -0.1, 0.1));
+            let rstd = buf(&mut g, &r.vec(rr, 0.5, 1.5));
+            let (dgamma, dbeta) = (buf(&mut g, &r.vec(cc, -1.0, 1.0)), buf(&mut g, &r.vec(cc, -1.0, 1.0)));
+            let warp = cc <= 1024;
+            let (grid, group) = if warp { (d1((rr as u32).div_ceil(T / 32)), 32) } else { (d1(rr as u32), 256) };
+            let (ri, ci) = (Arg::I32(rr as i32), Arg::I32(cc as i32));
+            let pre = if ln { "ln" } else { "rms" };
+            match k {
+                "forward" => {
+                    let mut args = vec![Arg::Ptr(x), Arg::Ptr(gamma)];
+                    if ln {
+                        args.push(Arg::Ptr(beta));
+                    }
+                    args.push(Arg::Ptr(y));
+                    if ln {
+                        args.push(Arg::Ptr(mean));
+                    }
+                    args.extend([Arg::Ptr(rstd), ri, ci, Arg::F32(1e-5)]);
+                    vec![step(&format!("{pre}_forwardILi{group}E"), grid, d1(T), args)]
+                }
+                "dx" => {
+                    let mut args = vec![Arg::Ptr(x), Arg::Ptr(gamma), Arg::Ptr(dy)];
+                    if ln {
+                        args.push(Arg::Ptr(mean));
+                    }
+                    args.extend([Arg::Ptr(rstd), Arg::Ptr(dx), ri, ci]);
+                    vec![step(&format!("{pre}_backward_dxILi{group}E"), grid, d1(T), args)]
+                }
+                "dgamma_dbeta" | "dgamma" => {
+                    let col_blocks = cc.div_ceil(32);
+                    let want = (8 * 28 / col_blocks).max(1);
+                    let count = want.min(rr / 64).max(1);
+                    let rows_per_part = rr.div_ceil(count);
+                    let count = rr.div_ceil(rows_per_part);
+                    let per = if ln { 2 } else { 1 };
+                    let parts = g.alloc(4 * count * per * cc);
+                    let pgrid = Dim3::new(col_blocks as u32, count as u32, 1);
+                    let mut a1 = vec![Arg::Ptr(x), Arg::Ptr(dy)];
+                    if ln {
+                        a1.push(Arg::Ptr(mean));
+                    }
+                    a1.extend([Arg::Ptr(rstd), Arg::Ptr(parts), ri, ci, Arg::I32(rows_per_part as i32)]);
+                    let mut a2 = vec![Arg::Ptr(parts), Arg::I32(count as i32), Arg::Ptr(dgamma)];
+                    if ln {
+                        a2.push(Arg::Ptr(dbeta));
+                    }
+                    a2.push(ci);
+                    let (n1, n2) = if ln { ("ln_param_parts", "ln_param_add") } else { ("rms_gamma_parts", "rms_gamma_add") };
+                    vec![step(n1, pgrid, Dim3::new(32, 8, 1), a1), step(n2, d1((cc as u32).div_ceil(T)), d1(T), a2)]
+                }
+                _ => return None,
+            }
+        }
+        ("cumsum", k) => {
+            // cumsum.cu: a block of 256 per row, or for few rows, tiles of 1024:
+            // sum each tile, scan the sums, scan each tile again from there.
+            // auto uses rows from 2 rows per SM (56) up or when C fits one tile
+            let (rr, cc) = dims2(shape)?;
+            let (x, out) = (buf(&mut g, &r.vec(rr * cc, -1.0, 1.0)), buf(&mut g, &r.vec(rr * cc, -1.0, 1.0)));
+            let (rows, rev) = match k {
+                "rows" => (true, false),
+                "tiles" => (false, false),
+                "backward_auto" => (rr >= 56 || cc <= 1024, true),
+                _ => return None,
+            };
+            let b = if rev { "1" } else { "0" };
+            let ru = rr as u32;
+            if rows {
+                vec![step(&format!("scan_rowsILb{b}ELb{b}E"), d1(ru), d1(T), vec![Arg::Ptr(x), Arg::Ptr(out), Arg::I32(cc as i32)])]
+            } else {
+                let tiles = cc.div_ceil(1024);
+                let sums = g.alloc(4 * 2 * rr * tiles);
+                let scanned = sums + 4 * (rr * tiles) as u64;
+                let grid = Dim3::new(ru, tiles as u32, 1);
+                let (ci, ti) = (Arg::I32(cc as i32), Arg::I32(tiles as i32));
+                vec![
+                    step(&format!("tile_sumsILb{b}E"), grid, d1(T), vec![Arg::Ptr(x), Arg::Ptr(sums), ci.clone(), ti.clone()]),
+                    step("scan_rowsILb0ELb0E", d1(ru), d1(T), vec![Arg::Ptr(sums), Arg::Ptr(scanned), ti.clone()]),
+                    step(&format!("scan_tilesILb{b}ELb{b}E"), grid, d1(T), vec![Arg::Ptr(x), Arg::Ptr(out), Arg::Ptr(sums), Arg::Ptr(scanned), ci, ti]),
+                ]
+            }
         }
         ("matmul_float4", k) => {
             let n: usize = shape.parse().ok()?;
