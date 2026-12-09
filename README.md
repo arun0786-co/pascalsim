@@ -42,7 +42,7 @@ macrograd-cuda kept adding kernels after the snapshot above. The model was tagge
 |---|---:|---:|---:|---:|
 | phase 3 | 53 | 9.1% | 31 | 43 |
 
-Silu is within 2%, the tiled and padded transposes within 14%, the norms within 11% at every shape but one, and the prefix sum within 15% wherever there are enough rows to fill the GPU. The rank correlation of predicted and measured times is 0.82 to 0.90 in every table. The misses are the naive transpose (44% to 55% too fast, scattered 4-byte writes), the norms at 65536 x 256 (35% to 55% too fast) and the prefix sum on 1 or 16 rows (40% to 47% too fast, a single block's latency). Transpose misses its target (mean error 21% against 20%); the other groups meet theirs.
+Silu is within 2%, the tiled and padded transposes within 14%, the norms within 12% at every shape but 65536 x 256 (one rms norm `dgamma` row is at 20%), and the prefix sum within 15% wherever there are enough rows to fill the GPU. The rank correlation of predicted and measured times is 0.82 to 0.90 in every table. The misses are the naive transpose (44% to 55% too fast, scattered 4-byte writes), the norms at 65536 x 256 (35% to 55% too fast) and the prefix sum on 1 or 16 rows (40% to 47% too fast, a single block's latency). Transpose misses its target (mean error 21% against 20%); the other groups meet theirs.
 
 ## How it works
 
