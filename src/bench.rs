@@ -33,16 +33,16 @@ pub struct Prepared {
 
 /// Registers per thread: ptxas's count for the measured (nvcc) build where
 /// the README gives it, otherwise ptxas's count for this PTX
-/// (ptx/clang/registers.csv, from CUDA 12.4 ptxas -v), and only for a kernel
+/// (ptx/clang/registers.csv and registers3.csv, from CUDA 12.4 ptxas -v), and only for a kernel
 /// in neither, the estimate from regs.rs.
 pub fn regs_for(k: &Kernel) -> u32 {
     readme_regs(&k.name).or_else(|| ptxas_regs(&k.name)).unwrap_or_else(|| crate::regs::corrected(k))
 }
 
 fn ptxas_regs(name: &str) -> Option<u32> {
-    include_str!("../ptx/clang/registers.csv")
-        .lines()
-        .skip(1)
+    [include_str!("../ptx/clang/registers.csv"), include_str!("../ptx/clang/registers3.csv")]
+        .iter()
+        .flat_map(|t| t.lines().skip(1))
         .find_map(|l| {
             let mut f = l.split(',');
             (f.next()? == name).then(|| f.next()?.parse().ok()).flatten()
