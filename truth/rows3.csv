@@ -1,0 +1,54 @@
+id,table,line,kernel,shape,ms,as_printed,role
+elementwise/silu_forward/n=16777223,elementwise,78,silu forward,n=16777223,0.371,"0.371 ms, 362.0 GB/s",phase3
+elementwise/silu_backward/n=16777223,elementwise,78,silu backward,n=16777223,0.74,"0.740 ms, 363.0 GB/s",phase3
+transpose/naive/4096x4096,transpose,126,naive,4096x4096,1.109,"1.109 ms, 121.1 GB/s",phase3
+transpose/tiled/4096x4096,transpose,126,tiled,4096x4096,0.411,"0.411 ms, 326.8",phase3
+transpose/padded/4096x4096,transpose,126,padded,4096x4096,0.388,"0.388 ms, 346.1",phase3
+transpose/naive/16384x1024,transpose,127,naive,16384x1024,1.002,"1.002 ms, 133.9",phase3
+transpose/tiled/16384x1024,transpose,127,tiled,16384x1024,0.399,"0.399 ms, 336.3",phase3
+transpose/padded/16384x1024,transpose,127,padded,16384x1024,0.392,"0.392 ms, 342.8",phase3
+transpose/naive/1024x16384,transpose,128,naive,1024x16384,0.882,"0.882 ms, 152.2",phase3
+transpose/tiled/1024x16384,transpose,128,tiled,1024x16384,0.419,"0.419 ms, 320.2",phase3
+transpose/padded/1024x16384,transpose,128,padded,1024x16384,0.425,"0.425 ms, 315.7",phase3
+transpose/naive/4000x4000,transpose,129,naive,4000x4000,0.895,"0.895 ms, 143.0",phase3
+transpose/tiled/4000x4000,transpose,129,tiled,4000x4000,0.416,"0.416 ms, 307.7",phase3
+transpose/padded/4000x4000,transpose,129,padded,4000x4000,0.41,"0.410 ms, 312.0",phase3
+layer_norm/forward/65536x256,layer_norm,149,forward,65536x256,0.962,"0.962 ms, 139.5 GB/s",phase3
+layer_norm/dx/65536x256,layer_norm,149,dx,65536x256,1.681,"1.681 ms, 159.7 GB/s",phase3
+layer_norm/dgamma_dbeta/65536x256,layer_norm,149,dgamma_dbeta,65536x256,0.44,"0.440 ms, 304.7 GB/s",phase3
+layer_norm/forward/16384x1024,layer_norm,150,forward,16384x1024,0.762,"0.762 ms, 176.1",phase3
+layer_norm/dx/16384x1024,layer_norm,150,dx,16384x1024,1.172,"1.172 ms, 229.0",phase3
+layer_norm/dgamma_dbeta/16384x1024,layer_norm,150,dgamma_dbeta,16384x1024,0.411,"0.411 ms, 326.6",phase3
+layer_norm/forward/4096x4096,layer_norm,151,forward,4096x4096,0.648,"0.648 ms, 207.2",phase3
+layer_norm/dx/4096x4096,layer_norm,151,dx,4096x4096,1.148,"1.148 ms, 233.7",phase3
+layer_norm/dgamma_dbeta/4096x4096,layer_norm,151,dgamma_dbeta,4096x4096,0.416,"0.416 ms, 322.6",phase3
+layer_norm/forward/1024x16384,layer_norm,152,forward,1024x16384,0.773,"0.773 ms, 173.6",phase3
+layer_norm/dx/1024x16384,layer_norm,152,dx,1024x16384,1.145,"1.145 ms, 234.5",phase3
+layer_norm/dgamma_dbeta/1024x16384,layer_norm,152,dgamma_dbeta,1024x16384,0.456,"0.456 ms, 294.1",phase3
+rms_norm/forward/65536x256,rms_norm,170,forward,65536x256,0.886,"0.886 ms, 151.5 GB/s",phase3
+rms_norm/dx/65536x256,rms_norm,170,dx,65536x256,1.67,"1.670 ms, 160.8 GB/s",phase3
+rms_norm/dgamma/65536x256,rms_norm,170,dgamma,65536x256,0.41,"0.410 ms, 327.6 GB/s",phase3
+rms_norm/forward/16384x1024,rms_norm,171,forward,16384x1024,0.576,"0.576 ms, 232.9",phase3
+rms_norm/dx/16384x1024,rms_norm,171,dx,16384x1024,1.172,"1.172 ms, 229.1",phase3
+rms_norm/dgamma/16384x1024,rms_norm,171,dgamma,16384x1024,0.402,"0.402 ms, 334.0",phase3
+rms_norm/forward/4096x4096,rms_norm,172,forward,4096x4096,0.542,"0.542 ms, 247.4",phase3
+rms_norm/dx/4096x4096,rms_norm,172,dx,4096x4096,1.145,"1.145 ms, 234.4",phase3
+rms_norm/dgamma/4096x4096,rms_norm,172,dgamma,4096x4096,0.389,"0.389 ms, 344.7",phase3
+rms_norm/forward/1024x16384,rms_norm,173,forward,1024x16384,0.584,"0.584 ms, 229.7",phase3
+rms_norm/dx/1024x16384,rms_norm,173,dx,1024x16384,1.155,"1.155 ms, 232.5",phase3
+rms_norm/dgamma/1024x16384,rms_norm,173,dgamma,1024x16384,0.465,"0.465 ms, 288.5",phase3
+cumsum/rows/1x16777216,cumsum,248,rows,1x16777216,22.6,"22.6 ms, 5.9 GB/s",phase3
+cumsum/tiles/1x16777216,cumsum,248,tiles,1x16777216,0.698,"0.698 ms, 192.2 GB/s",phase3
+cumsum/backward_auto/1x16777216,cumsum,248,backward_auto,1x16777216,0.815,"0.815 ms, 246.9 GB/s",phase3
+cumsum/rows/16x1048576,cumsum,249,rows,16x1048576,1.301,"1.301 ms, 103.1",phase3
+cumsum/tiles/16x1048576,cumsum,249,tiles,16x1048576,0.643,"0.643 ms, 208.8",phase3
+cumsum/backward_auto/16x1048576,cumsum,249,backward_auto,16x1048576,0.793,"0.793 ms, 253.8",phase3
+cumsum/rows/64x262144,cumsum,250,rows,64x262144,0.505,"0.505 ms, 265.7",phase3
+cumsum/tiles/64x262144,cumsum,250,tiles,64x262144,0.644,"0.644 ms, 208.4",phase3
+cumsum/backward_auto/64x262144,cumsum,250,backward_auto,64x262144,0.733,"0.733 ms, 274.8",phase3
+cumsum/rows/4096x4096,cumsum,251,rows,4096x4096,0.419,"0.419 ms, 320.3",phase3
+cumsum/tiles/4096x4096,cumsum,251,tiles,4096x4096,0.68,"0.680 ms, 197.4",phase3
+cumsum/backward_auto/4096x4096,cumsum,251,backward_auto,4096x4096,0.58,"0.580 ms, 346.8",phase3
+cumsum/rows/65536x256,cumsum,252,rows,65536x256,0.496,"0.496 ms, 270.5",phase3
+cumsum/tiles/65536x256,cumsum,252,tiles,65536x256,1.223,"1.223 ms, 109.7",phase3
+cumsum/backward_auto/65536x256,cumsum,252,backward_auto,65536x256,0.725,"0.725 ms, 277.6",phase3
