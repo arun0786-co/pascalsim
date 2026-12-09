@@ -1,0 +1,45 @@
+{
+ "source_commit": "b6a8d59d4caf49ebdef982b4a9ba2bf98d5dc9e2",
+ "snippets": {
+  "transpose": {
+   "file": "kernels/transpose.cu",
+   "lines": [
+    29,
+    62
+   ],
+   "sha256": "771bc6380556e689e90be916330766d7911aa4352b895aab6b6faece524ead88"
+  },
+  "layer_norm": {
+   "file": "kernels/layer_norm.cu",
+   "lines": [
+    44,
+    182
+   ],
+   "sha256": "7f677649329e7ada0d61bf43c05a653c4577b5b1b89bada033ffa05d5a7cacfd"
+  },
+  "rms_norm": {
+   "file": "kernels/rms_norm.cu",
+   "lines": [
+    28,
+    141
+   ],
+   "sha256": "3de05325f55d3c871cfa3703195e9d9407b99c969c219ed206340bc1c7d88ace"
+  },
+  "cumsum": {
+   "file": "kernels/cumsum.cu",
+   "lines": [
+    35,
+    139
+   ],
+   "sha256": "7f6b0cd533b1ddead38a92172ad261ee5514698bff848b3c8419f9097b457a50"
+  },
+  "elementwise": {
+   "file": "kernels/elementwise.cu",
+   "lines": [
+    24,
+    91
+   ],
+   "sha256": "83f70b8f0458bd68944def0e4e560303c5cd7066fc3cbee8e52070a09621adca"
+  }
+ }
+}

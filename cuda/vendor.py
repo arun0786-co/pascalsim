@@ -13,7 +13,10 @@ Snippets are read from COMMIT, the commit of the README snapshot in truth/,
 so the code and the measured times belong together even after the source
 repo moves on.
 
-usage: python cuda/vendor.py /path/to/macrograd-cuda [--check]
+Phase 3 kernels (--phase3) come from a later commit, COMMIT3, the commit of
+the phase 3 README snapshot, and go to cuda/src3 with their own lock file.
+
+usage: python cuda/vendor.py /path/to/macrograd-cuda [--check] [--phase3]
 """
 
 import hashlib
@@ -42,6 +45,15 @@ SNIPPETS = [
     ("linear_colsum", "kernels/linear.cu", "// db[o] += sum over r", "void launch_column_sum("),
 ]
 
+COMMIT3 = "b6a8d59d4caf49ebdef982b4a9ba2bf98d5dc9e2"
+SNIPPETS3 = [
+    ("transpose", "kernels/transpose.cu", "const int TILE = 32, ROWS = 8;", "typedef void (*Launch)"),
+    ("layer_norm", "kernels/layer_norm.cu", "const int THREADS = 256;", "// ---- launches ----"),
+    ("rms_norm", "kernels/rms_norm.cu", "const int THREADS = 256;", "// ---- launches ----"),
+    ("cumsum", "kernels/cumsum.cu", "const int THREADS = 256, PER_THREAD = 4", "// ---- launches ----"),
+    ("elementwise", "kernels/elementwise.cu", "struct Relu {", "// the CPU version"),
+]
+
 
 def cut(lines, start, stop):
     a = next(i for i, l in enumerate(lines) if l.startswith(start))
@@ -49,12 +61,13 @@ def cut(lines, start, stop):
     return a + 1, b, "".join(lines[a:b])
 
 
-def main(src, check=False):
-    commit = COMMIT
-    old = json.load(open(LOCK)) if os.path.exists(LOCK) else {}
+def main(src, check=False, phase3=False):
+    commit, snippets, out_dir, lock_path = (COMMIT3, SNIPPETS3, OUT + "3", LOCK.replace(".lock", "3.lock")) if phase3 \
+        else (COMMIT, SNIPPETS, OUT, LOCK)
+    old = json.load(open(lock_path)) if os.path.exists(lock_path) else {}
     lock = {"source_commit": commit, "snippets": {}}
-    os.makedirs(OUT, exist_ok=True)
-    for name, path, start, stop in SNIPPETS:
+    os.makedirs(out_dir, exist_ok=True)
+    for name, path, start, stop in snippets:
         text_all = subprocess.run(["git", "-C", src, "show", f"{commit}:{path}"], capture_output=True,
                                   text=True, check=True).stdout
         lines = text_all.splitlines(keepends=True)
@@ -66,8 +79,8 @@ def main(src, check=False):
             print(f"{name:15s} {'same' if prev == sha else 'CHANGED'}")
             continue
         header = f"// copied from macrograd-cuda {path} lines {first}-{last}, commit {commit[:12]}\n\n"
-        open(os.path.join(OUT, name + ".cu"), "w").write(header + text)
-        if name == "matmul_blocked":
+        open(os.path.join(out_dir, name + ".cu"), "w").write(header + text)
+        if name == "matmul_blocked" and not phase3:
             # the same 1d kernel without __launch_bounds__, under another name
             i = text.index("template <int BM, int BN, int BK, int TM>\n__global__ void __launch_bounds__")
             j = text.index("// ---- 2. 2d blocking")
@@ -77,9 +90,9 @@ def main(src, check=False):
                 f"// matmul_1d from macrograd-cuda {path}, commit {commit[:12]}, with\n"
                 "// __launch_bounds__ removed (the README's 68 register case)\n\n" + free)
     if not check:
-        json.dump(lock, open(LOCK, "w"), indent=1)
-        print(f"vendored {len(SNIPPETS)} snippets from {commit[:12]}")
+        json.dump(lock, open(lock_path, "w"), indent=1)
+        print(f"vendored {len(snippets)} snippets from {commit[:12]}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], "--check" in sys.argv)
+    main(sys.argv[1], "--check" in sys.argv, "--phase3" in sys.argv)
