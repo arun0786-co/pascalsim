@@ -44,6 +44,16 @@ Targets, set before any result:
 | ordering claims | at least 80% hit |
 | occupancy | exact |
 
+Phase 3 targets, set while the phase 3 run was going and before any of its output was read:
+
+| group | target |
+|---|---|
+| silu forward and backward (streaming) | within 10% each |
+| transpose | mean error 20% or less |
+| layer norm and rms norm | mean error 20% or less |
+| prefix sum | mean error 25% or less |
+| per table, rank correlation of predicted and measured times | 0.8 or more |
+
 Every miss stays in the results with a diagnosis, and every configuration tried goes into `docs/experiments.md` with its numbers.
 
 ## Known limits

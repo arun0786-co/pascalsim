@@ -35,7 +35,27 @@ GROUPS = [
     ("linear layer", ("linear/", "linear_auto/"), None, None, "mean"),
     ("split K sweep", ("split_k/",), None, None, "mean"),
     ("float4 matmul table", ("matmul_float4/",), None, None, "mean"),
+    # phase 3
+    ("silu", ("elementwise/silu",), None, 0.10, "each"),
+    ("transpose", ("transpose/",), None, 0.20, "mean"),
+    ("layer norm and rms norm", ("layer_norm/", "rms_norm/"), None, 0.20, "mean"),
+    ("prefix sum", ("cumsum/",), None, 0.25, "mean"),
 ]
+
+# phase 3 tables: rank correlation of predicted and measured times, target 0.8
+RANKED = [("transpose", "transpose/"), ("layer norm", "layer_norm/"), ("rms norm", "rms_norm/"), ("prefix sum", "cumsum/")]
+
+
+def spearman(a, b):
+    def ranks(v):
+        order = sorted(range(len(v)), key=lambda i: v[i])
+        r = [0.0] * len(v)
+        for k, i in enumerate(order):
+            r[i] = k
+        return r
+    ra, rb = ranks(a), ranks(b)
+    n = len(a)
+    return 1 - 6 * sum((x - y) ** 2 for x, y in zip(ra, rb)) / (n * (n * n - 1))
 
 
 def groups(rows):
@@ -128,6 +148,15 @@ def main(paths):
     for name, n, mean, med, mx, target, kind, verdict in groups(rows):
         t = "" if target is None else f"{'each' if kind == 'each' else 'mean'} within {100 * target:.0f}%"
         print(f"| {name} | {n} | {100 * mean:.1f}% | {100 * med:.1f}% | {100 * mx:.1f}% | {t} | {verdict} |")
+    rk = [(name, [r for r in rows.values() if r["id"].startswith(pre)]) for name, pre in RANKED]
+    rk = [(name, g) for name, g in rk if len(g) > 2]
+    if rk:
+        print()
+        print("| table | rows | rank correlation | target 0.8 |")
+        print("|---|---:|---:|---|")
+        for name, g in rk:
+            rho = spearman([float(r["predicted_ms"]) for r in g], [float(r["measured_ms"]) for r in g])
+            print(f"| {name} | {len(g)} | {rho:.2f} | {'hit' if rho >= 0.8 else 'miss'} |")
     cl = claims(rows)
     if cl:
         print()
