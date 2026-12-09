@@ -43,3 +43,24 @@ fn every_scored_row_has_a_launch_sequence() {
     }
     assert!(missing.is_empty(), "{} of {n} rows have no launch sequence: {missing:?}", missing.len());
 }
+
+#[test]
+fn every_phase3_row_has_a_launch_sequence() {
+    let mut m = parse(include_str!("../ptx/clang/kernels.ptx"));
+    m.kernels.extend(parse(include_str!("../ptx/clang/kernels3.ptx")).kernels);
+    let rows = std::fs::read_to_string("truth/rows3.csv").unwrap();
+    let mut missing = Vec::new();
+    for line in rows.lines().skip(1) {
+        let id = fields(line)[0].clone();
+        match prepare(&id) {
+            None => missing.push(id),
+            Some(p) => {
+                assert!(!p.steps.is_empty(), "{id}");
+                for s in &p.steps {
+                    Params::pack(m.kernel(&s.kernel), &s.args);
+                }
+            }
+        }
+    }
+    assert!(missing.is_empty(), "no launch sequence: {missing:?}");
+}
