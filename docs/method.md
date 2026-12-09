@@ -17,6 +17,8 @@ Roles:
 - phase2 (142 rows): cross entropy, optimizers, linear layer, float4 matmul, split K. These are the test set. They are run once, after the model is frozen under a git tag, with no changes in between, and reported as they come out.
 - not_simulated (40 rows): cuBLAS and CUB, which are closed or too large to compile here.
 
+- phase3 (`truth/rows3.csv`, 53 rows so far): kernels added to macrograd-cuda after the phase 1 and 2 snapshot, from a copy of its README at commit b6a8d59 (`truth/extract3.py`, checked by sha256). Batch A is transpose (3 versions, 4 shapes), layer norm and rms norm (forward, `dx`, parameter gradients, 4 shapes each), prefix sum (rows, tiles, backward, 5 shapes) and silu (forward, backward). The model is the one tagged `pre-phase3`, which is the freeze-2 model; the tag was made before any phase 3 row was looked at. Only code that makes the new kernels run is added before the run (`__shfl_up_sync`, the launch sequences), nothing that changes how existing instructions are timed. The times were not read before the run: the extractor prints only ids, and the README prose was read with numbers before a unit masked. The masking let through the low ends of four ranges (tiled transpose "2.1 to" some factor faster than naive, the layer norm parameter gradients at "83 to" some percent of copy speed, rms norm forward "8 to" some percent faster than layer norm's, prefix sum rows at "270 to" some GB/s). The rows are run once, scored, and reported as they come out.
+
 `truth/occupancy.csv` holds the blocks per SM of 6 matmul kernels. The simulator's occupancy must match them exactly.
 
 ## Kernels
