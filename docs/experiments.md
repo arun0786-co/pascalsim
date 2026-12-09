@@ -133,3 +133,28 @@ The longer L2 latency also moves the blocked forward at 64 x 784 -> 128 from +2.
 | 4096 x 4096 -> 4096 | 1.03 | 1.02 | 1.00 | 0.99 | +11.8%, +14.4% | +9.0%, +12.2% |
 
 cuBLAS did not change between the tables and slowed down by about as much as the blocked kernel, so the difference is in how the GPU ran (most likely its clock in short runs), not in the code. For launches under about 1 ms the README's own repeated times differ by up to 30%, which is more than the model's error against the first table. The model was left as it is: an L2 latency that fits the later tables would make the first table 25% too slow, which only moves the error from one set of measurements to the other.
+
+## 13. Phase 3, batch A (run once, no changes after)
+
+53 rows of kernels added to macrograd-cuda after the phase 1 and 2 snapshot (`docs/method.md`), run once at tag `phase3-run`: the `pre-phase3` model, plus `__shfl_up_sync`, the launch sequences, and ptxas register counts for the new PTX (`ptx/clang/registers3.csv`; the layer norm parameter kernel uses 38, which leaves 6 blocks per SM instead of 8). Targets were committed while the run was going, before any output was read. Output: `results/phase3.txt`, `results/phase3.csv`, `results/phase3_score.md`.
+
+| | rows | median error | within 10% | within 25% |
+|---|---:|---:|---:|---:|
+| phase 3, batch A | 53 | 9.1% | 31 | 43 |
+
+| group | rows | mean error | median | largest | target |
+|---|---:|---:|---:|---:|---|
+| silu | 2 | 0.8% | 0.8% | 1.6% | each within 10%: hit |
+| transpose | 12 | 21.1% | 11.0% | 55.2% | mean within 20%: miss |
+| layer norm and rms norm | 24 | 13.2% | 6.6% | 55.1% | mean within 20%: hit |
+| prefix sum | 15 | 12.8% | 9.8% | 47.0% | mean within 25%: hit |
+
+Rank correlation of predicted and measured times: transpose 0.82, layer norm 0.90, rms norm 0.89, prefix sum 0.84, all over the 0.8 target.
+
+The 10 rows off by more than 25%, all too fast:
+
+- Naive transpose, all 4 shapes (-44% to -55%). Each warp writes 32 floats a whole row apart, one 4-byte value into each of 32 sectors. The model counts such a write as a full sector that needs no read from DRAM. A real L2 has to merge a partial sector with what DRAM holds when it writes it back, so these writes cost more DRAM traffic than the model charges. This is the same family of miss as the naive softmax in experiment 10 (scattered 4-byte accesses); not checked.
+- Layer norm and rms norm forward and `dx` at 65536 x 256 (-35% to -55%), the only shape where a warp handles a whole row of 256 floats (8 per lane). The same kernels at 16384 x 1024 are within 6%. Not diagnosed.
+- Prefix sum, one block per row, on 1 and 16 rows (-47%, -40%). With 1 or 16 blocks on 28 SMs the time is the latency of one block's chain of loads, scans and barriers, 16384 or 1024 tiles in turn, the same kind of launch as the small matmuls in experiment 12. With 64 rows and more the same kernel is within 13%.
+
+Nothing was changed after this run.
