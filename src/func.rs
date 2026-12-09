@@ -295,14 +295,19 @@ impl Warp {
                 out.done = self.live == 0;
                 return out;
             }
-            Op::ShflDown | Op::ShflBfly => {
+            Op::ShflDown | Op::ShflBfly | Op::ShflUp => {
                 // d, a, b (delta or lane mask), c (clamp), membermask
                 let src: Vec<u64> = (0..WARP).map(|l| self.val(&inst.ops[1], l, b)).collect();
                 for l in lanes(exec) {
                     let x = self.val(&inst.ops[2], l, b) as usize;
                     let c = self.val(&inst.ops[3], l, b) as usize & 31;
-                    let j = if inst.op == Op::ShflDown { l + x } else { l ^ x };
-                    let j = if j > c { l } else { j };
+                    // up: lanes below the delta keep their own value (clamp 0)
+                    let j = match inst.op {
+                        Op::ShflDown => l + x,
+                        Op::ShflUp => if x > l { l } else { l - x },
+                        _ => l ^ x,
+                    };
+                    let j = if j > c && inst.op != Op::ShflUp { l } else { j };
                     self.set(&inst.ops[0], l, src[j], Ty::B32);
                 }
             }

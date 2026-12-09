@@ -54,7 +54,7 @@ fn memory(i: &Inst) -> Option<(Space, bool)> {
 }
 
 fn fence(i: &Inst) -> bool {
-    matches!(i.op, Op::Bar | Op::Bra | Op::Ret | Op::ShflDown | Op::ShflBfly)
+    matches!(i.op, Op::Bar | Op::Bra | Op::Ret | Op::ShflDown | Op::ShflBfly | Op::ShflUp)
 }
 
 /// Rough latency for the priority only (not the timing model's numbers).

@@ -50,7 +50,7 @@ fn cost(i: &Inst) -> (u32, Unit) {
             // register moves and constants are folded into later instructions
             _ => (0, Unit::Free),
         },
-        Op::Ld(_) | Op::St(_) | Op::AtomAdd(_) | Op::ShflDown | Op::ShflBfly => (1, Unit::Mem),
+        Op::Ld(_) | Op::St(_) | Op::AtomAdd(_) | Op::ShflDown | Op::ShflBfly | Op::ShflUp => (1, Unit::Mem),
         Op::Bra | Op::Ret | Op::Bar => (1, Unit::Branch),
         Op::Ex2 => (2, Unit::Sfu), // RRO + MUFU.EX2
         Op::Rcp { approx: true } => (1, Unit::Sfu),
@@ -440,7 +440,7 @@ fn sm_mem<'a>(smem_free: &'a mut f64, lsu_free: &'a mut f64) -> SmMem<'a> {
 /// Time a memory instruction; returns when its result registers are ready.
 fn memory(cfg: &Config, inst: &Inst, ex: &Exec, sm: SmMem, mem: &mut MemSys, now: f64, st: &mut Stats) -> f64 {
     match inst.op {
-        Op::ShflDown | Op::ShflBfly => {
+        Op::ShflDown | Op::ShflBfly | Op::ShflUp => {
             let start = now.max(*sm.smem_free);
             *sm.smem_free = start + 1.0;
             start + cfg.lat_shfl

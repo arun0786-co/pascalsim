@@ -44,6 +44,9 @@ __device__ static inline float __shfl_down_sync(unsigned mask, float v, int delt
 __device__ static inline float __shfl_xor_sync(unsigned mask, float v, int lane_mask) {
     return __nvvm_shfl_sync_bfly_f32(mask, v, lane_mask, 0x1f);
 }
+__device__ static inline float __shfl_up_sync(unsigned mask, float v, int delta) {
+    return __nvvm_shfl_sync_up_f32(mask, v, delta, 0);
+}
 
 __device__ static inline float atomicAdd(float *p, float v) { return __nvvm_atom_add_gen_f(p, v); }
 
