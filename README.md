@@ -34,6 +34,16 @@ What it gets right and wrong:
 
 On the development set, 5 of the 6 accuracy targets set in advance were met, and 7 of the 11 ordering claims from the README come out the same way as measured (the target was 80%). Every miss is in `docs/experiments.md` with a diagnosis.
 
+## A third test: kernels written after the model was frozen (phase 3)
+
+macrograd-cuda kept adding kernels after the snapshot above. The model was tagged `pre-phase3` before any of their times were read, and 53 rows were run once: transpose, layer norm, rms norm, prefix sum and silu (`docs/experiments.md` entry 13). Only support for one missing instruction (`shfl.up`), the launch sequences and ptxas register counts were added first, and the targets were committed before the output was read.
+
+| | rows | median error | within 10% | within 25% |
+|---|---:|---:|---:|---:|
+| phase 3 | 53 | 9.1% | 31 | 43 |
+
+Silu is within 2%, the tiled and padded transposes within 14%, the norms within 11% at every shape but one, and the prefix sum within 15% wherever there are enough rows to fill the GPU. The rank correlation of predicted and measured times is 0.82 to 0.90 in every table. The misses are the naive transpose (44% to 55% too fast, scattered 4-byte writes), the norms at 65536 x 256 (35% to 55% too fast) and the prefix sum on 1 or 16 rows (40% to 47% too fast, a single block's latency). Transpose misses its target (mean error 21% against 20%); the other groups meet theirs.
+
 ## How it works
 
 1. `cuda/vendor.py` copies the device code of each kernel out of macrograd-cuda, byte for byte, from the commit whose README holds the times, and records a sha256 per snippet.
